@@ -1,0 +1,8 @@
+flask>=3.0.0
+pillow>=10.0.0
+numpy>=1.26.0
+opencv-python>=4.8.0
+matplotlib>=3.8.0
+fpdf2>=2.7.0
+torch>=2.0.0
+torchvision>=0.15.0

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Batch results{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">Batch analysis results</h1>
+    <p class="hint">
+      Row color follows ELA tampering score: green &lt; 30, orange 30–60, red &gt; 60.
+    </p>
+  </div>
+
+  <div class="batch-actions">
+    <a
+      href="{{ url_for('batch_report_pdf', token=batch_token) }}"
+      class="btn btn-primary"
+    >Download Batch Report PDF</a>
+    <a href="{{ url_for('batch') }}" class="text-link">Run another batch</a>
+  </div>
+
+  <div class="batch-table-wrap">
+    <table class="batch-table">
+      <thead>
+        <tr>
+          <th scope="col">Filename</th>
+          <th scope="col">MD5 Hash</th>
+          <th scope="col">File Type Valid</th>
+          <th scope="col">Tampering Score</th>
+          <th scope="col">Hidden Data</th>
+          <th scope="col">Final Verdict</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <!-- row_class: authentic | suspicious | tampered | invalid | unknown -->
+          <tr class="batch-row batch-row--{{ row.row_class }}">
+            <td class="batch-td-name">{{ row.filename }}</td>
+            <td class="mono batch-td-md5">{{ row.md5 or "—" }}</td>
+            <td>{% if row.file_type_valid %}Yes{% else %}No{% endif %}</td>
+            <td>{% if row.ela_score is not none %}{{ row.ela_score }}{% else %}N/A{% endif %}</td>
+            <td>{% if row.hidden_data_yes %}Yes{% else %}No{% endif %}</td>
+            <td>{{ row.verdict }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

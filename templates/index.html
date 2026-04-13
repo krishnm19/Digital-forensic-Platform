@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Forensics — Home</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* --- Design tokens: dark cybersecurity theme --- */
+    :root {
+      --bg-main: #0a0e1a;
+      --bg-card: #131827;
+      --bg-secondary-a: #0f1424;
+      --bg-secondary-b: #141929;
+      --accent-cyan: #00d4ff;
+      --accent-purple: #7c3aed;
+      --accent-green: #10b981;
+      --warning: #f59e0b;
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border: rgba(99, 179, 237, 0.12);
+      --font-mono: "Space Mono", ui-monospace, monospace;
+      --font-sans: "DM Sans", system-ui, sans-serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-weight: 400;
+      color: var(--text-primary);
+      background-color: var(--bg-main);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle grid + radial blobs (fixed, behind content) */
+    .page-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-color: var(--bg-main);
+      background-image:
+        linear-gradient(rgba(0, 212, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 255, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .page-bg::before,
+    .page-bg::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+    }
+
+    .page-bg::before {
+      width: min(70vw, 520px);
+      height: min(70vw, 520px);
+      top: -8%;
+      left: -5%;
+      background: radial-gradient(circle, rgba(0, 212, 255, 0.55) 0%, transparent 70%);
+      opacity: 0.07;
+    }
+
+    .page-bg::after {
+      width: min(80vw, 600px);
+      height: min(80vw, 600px);
+      bottom: -10%;
+      right: -8%;
+      background: radial-gradient(circle, rgba(124, 58, 237, 0.5) 0%, transparent 70%);
+      opacity: 0.06;
+    }
+
+    /* --- Fixed navbar --- */
+    .site-nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.85rem 1.5rem;
+      background: rgba(10, 14, 26, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .site-nav__brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.06em;
+      color: var(--accent-cyan);
+      text-decoration: none;
+    }
+
+    .site-nav__pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 12px var(--accent-cyan);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.65; }
+    }
+
+    .site-nav__links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      align-items: center;
+    }
+
+    .site-nav__links a {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 0.45rem 0.75rem;
+      border-radius: 6px;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .site-nav__links a:hover {
+      color: var(--accent-cyan);
+      background: rgba(0, 212, 255, 0.08);
+    }
+
+    /* --- Page shell --- */
+    .page-wrap {
+      position: relative;
+      z-index: 1;
+      padding-top: 56px;
+    }
+
+    /* --- Hero --- */
+    .hero {
+      min-height: calc(100vh - 56px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 3rem 1.5rem 4rem;
+    }
+
+    .hero__badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      padding: 0.45rem 0.9rem;
+      border: 1px solid rgba(0, 212, 255, 0.35);
+      border-radius: 999px;
+      background: rgba(19, 24, 39, 0.8);
+      margin-bottom: 1.75rem;
+      animation: fadeUp 0.7s ease forwards;
+      opacity: 0;
+      animation-delay: 0s;
+    }
+
+    .hero__badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    .hero h1 {
+      margin: 0 0 1rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: clamp(1.85rem, 5vw, 2.6rem);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .hero__line1 {
+      color: #fff;
+      display: block;
+      animation: fadeUp 0.7s ease forwards;
+      opacity: 0;
+      animation-delay: 0.1s;
+    }
+
+    .hero__line2 {
+      display: block;
+      background: linear-gradient(105deg, var(--accent-cyan), var(--accent-purple));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: fadeUp 0.7s ease forwards;
+      opacity: 0;
+      animation-delay: 0.2s;
+    }
+
+    .hero__sub {
+      max-width: 560px;
+      margin: 0 auto 2rem;
+      color: var(--text-muted);
+      font-size: 1rem;
+      font-weight: 400;
+      animation: fadeUp 0.7s ease forwards;
+      opacity: 0;
+      animation-delay: 0.3s;
+    }
+
+    .hero__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: center;
+      margin-bottom: 2.5rem;
+      animation: fadeUp 0.7s ease forwards;
+      opacity: 0;
+      animation-delay: 0.4s;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-decoration: none;
+      padding: 0.85rem 1.35rem;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .btn--primary {
+      background: var(--accent-cyan);
+      color: #0a0e1a;
+      box-shadow: 0 4px 24px rgba(0, 212, 255, 0.25);
+    }
+
+    .btn--primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(0, 212, 255, 0.35);
+    }
+
+    .btn--secondary {
+      background: transparent;
+      color: var(--accent-cyan);
+      border: 1px solid rgba(0, 212, 255, 0.4);
+    }
+
+    .btn--secondary:hover {
+      background: rgba(0, 212, 255, 0.08);
+      transform: translateY(-2px);
+    }
+
+    /* Stats bar */
+    .hero__stats {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0;
+      max-width: 960px;
+      margin: 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(15, 20, 36, 0.6);
+      overflow: hidden;
+      animation: fadeUp 0.7s ease forwards;
+      opacity: 0;
+      animation-delay: 0.45s;
+    }
+
+    .hero__stat {
+      flex: 1 1 140px;
+      padding: 1rem 1.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      text-align: center;
+      border-left: 1px solid var(--border);
+    }
+
+    .hero__stat:first-child {
+      border-left: none;
+    }
+
+    /* --- Section common --- */
+    .section {
+      padding: 4rem 1.5rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .section__tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent-cyan);
+      letter-spacing: 0.12em;
+      margin: 0 0 0.5rem;
+    }
+
+    .section__title {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: clamp(1.35rem, 3vw, 1.75rem);
+      color: var(--text-primary);
+      margin: 0 0 0.5rem;
+    }
+
+    .section__subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      max-width: 560px;
+      margin: 0 0 2rem;
+    }
+
+    /* --- Features grid (seamless borders) --- */
+    .features-wrap {
+      background: var(--border);
+      border-radius: 16px;
+      gap: 1px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      overflow: hidden;
+    }
+
+    .feature-card {
+      position: relative;
+      background: var(--bg-card);
+      padding: 1.35rem 1.25rem;
+      transition: background 0.25s ease;
+    }
+
+    .feature-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .feature-card:hover {
+      background: #141929;
+    }
+
+    .feature-card:hover::before {
+      opacity: 1;
+    }
+
+    .feature-card__icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .feature-card__icon--a { background: rgba(0, 212, 255, 0.12); }
+    .feature-card__icon--b { background: rgba(124, 58, 237, 0.15); }
+    .feature-card__icon--c { background: rgba(16, 185, 129, 0.12); }
+    .feature-card__icon--d { background: rgba(245, 158, 11, 0.12); }
+
+    .feature-card h3 {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      margin: 0 0 0.5rem;
+    }
+
+    .feature-card p {
+      margin: 0 0 1rem;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .feature-card__tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .feature-card__tags span {
+      font-family: var(--font-mono);
+      font-size: 0.58rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      padding: 0.25rem 0.45rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+
+    /* --- Pipeline (single bordered strip on desktop) --- */
+    .pipeline {
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+    }
+
+    .pipeline__row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      min-width: min-content;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(15, 20, 36, 0.65);
+      overflow: hidden;
+    }
+
+    .pipeline__step {
+      flex: 1 1 90px;
+      min-width: 72px;
+      text-align: center;
+      padding: 0.95rem 0.65rem;
+      background: var(--bg-secondary-a);
+      border-right: 1px solid var(--border);
+    }
+
+    .pipeline__step:last-of-type {
+      border-right: none;
+    }
+
+    .pipeline__step-num {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--accent-cyan);
+      letter-spacing: 0.1em;
+      display: block;
+      margin-bottom: 0.35rem;
+    }
+
+    .pipeline__step-name {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-primary);
+    }
+
+    .pipeline__arrow {
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      padding: 0 0.35rem;
+      flex-shrink: 0;
+      background: rgba(10, 14, 26, 0.45);
+      border-right: 1px solid var(--border);
+    }
+
+    /* --- CTA + terminal --- */
+    .cta {
+      padding-bottom: 4rem;
+    }
+
+    .cta__card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.08);
+    }
+
+    .cta__card::before {
+      content: "";
+      display: block;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.35);
+    }
+
+    .terminal {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.65;
+      padding: 1.25rem 1.35rem;
+      background: #050810;
+      text-align: left;
+      overflow-x: auto;
+    }
+
+    .terminal .g { color: var(--accent-green); }
+    .terminal .c { color: var(--accent-cyan); }
+    .terminal .m { color: var(--text-muted); }
+    .terminal .w { color: var(--warning); }
+
+    .cta__body {
+      padding: 2rem 1.5rem;
+      text-align: center;
+    }
+
+    .cta__body h2 {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.25rem;
+      margin: 0 0 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .cta__body p {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      margin: 0 0 1.25rem;
+    }
+
+    /* --- Footer --- */
+    .site-footer {
+      padding: 2rem 1.5rem 3rem;
+      text-align: center;
+      border-top: 1px solid var(--border);
+    }
+
+    .site-footer p {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.8;
+    }
+
+    /* --- Responsive --- */
+    @media (max-width: 900px) {
+      .pipeline__row {
+        flex-direction: column;
+        flex-wrap: nowrap;
+      }
+
+      .pipeline__step {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .pipeline__step:last-of-type {
+        border-bottom: none;
+      }
+
+      .pipeline__arrow {
+        display: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .site-nav {
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+      }
+
+      .page-wrap {
+        padding-top: 88px;
+      }
+
+      .hero {
+        min-height: auto;
+        padding-top: 2rem;
+      }
+
+      .hero__stat {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+
+      .hero__stat:first-child {
+        border-top: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <header class="site-nav">
+    <a href="{{ url_for('index') }}" class="site-nav__brand">
+      <span class="site-nav__pulse" aria-hidden="true"></span>
+      FORENSICS_TOOL v2.0
+    </a>
+    <nav class="site-nav__links" aria-label="Primary">
+      <a href="{{ url_for('index') }}">Home</a>
+      <a href="{{ url_for('upload') }}">Upload</a>
+      <a href="{{ url_for('compare') }}">Compare</a>
+      <a href="{{ url_for('batch') }}">Batch</a>
+    </nav>
+  </header>
+
+  <div class="page-wrap">
+    <section class="hero hero--landing">
+      <div class="hero__badge">
+        <span class="hero__badge-dot" aria-hidden="true"></span>
+        AI-Powered Digital Forensics Platform
+      </div>
+      <h1>
+        <span class="hero__line1">Uncover the Truth</span>
+        <span class="hero__line2">Behind Every Image</span>
+      </h1>
+      <p class="hero__sub">
+        Expose manipulation, metadata trails, and synthetic content with a unified pipeline—
+        from EXIF extraction and ELA to batch reporting and AI-assisted screening.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="{{ url_for('upload') }}">▶ Analyze Image</a>
+        <a class="btn btn--secondary" href="{{ url_for('compare') }}">⊕ Compare Files</a>
+      </div>
+      <div class="hero__stats" role="list">
+        <div class="hero__stat" role="listitem">14+ Analysis Modules</div>
+        <div class="hero__stat" role="listitem">6 Detection Methods</div>
+        <div class="hero__stat" role="listitem">AI Deepfake Detection</div>
+        <div class="hero__stat" role="listitem">PDF Case Reports</div>
+      </div>
+    </section>
+
+    <section class="section" id="capabilities">
+      <p class="section__tag">// capabilities</p>
+      <h2 class="section__title">Professional-Grade Analysis</h2>
+      <p class="section__subtitle">
+        Modular checks you can run on a single upload or batch—each layer adds context for investigators and auditors.
+      </p>
+      <div class="features-wrap">
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--a" aria-hidden="true">🔍</div>
+          <h3>Metadata Intelligence</h3>
+          <p>ExifTool-driven tags, GPS extraction, and device fingerprinting hints to trace origin and editing history.</p>
+          <div class="feature-card__tags">
+            <span>ExifTool</span>
+            <span>GPS Extract</span>
+            <span>Device Fingerprint</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--b" aria-hidden="true">⚡</div>
+          <h3>ELA Tampering Detection</h3>
+          <p>Error Level Analysis plus histogram, noise, and edge channels to surface inconsistent compression regions.</p>
+          <div class="feature-card__tags">
+            <span>ELA Score</span>
+            <span>Noise Map</span>
+            <span>Edge Detection</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--c" aria-hidden="true">🤖</div>
+          <h3>AI Deepfake Detection</h3>
+          <p>EfficientNet-style screening with confidence scoring and optional face-region analysis for synthetic cues.</p>
+          <div class="feature-card__tags">
+            <span>EfficientNet</span>
+            <span>Confidence Score</span>
+            <span>Face Analysis</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--d" aria-hidden="true">🔐</div>
+          <h3>File Type Forgery</h3>
+          <p>Magic-byte validation against declared extensions to catch renamed or disguised payloads.</p>
+          <div class="feature-card__tags">
+            <span>Magic Bytes</span>
+            <span>python-magic</span>
+            <span>Extension Check</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--a" aria-hidden="true">🔑</div>
+          <h3>Hash &amp; Integrity</h3>
+          <p>Cryptographic MD5/SHA256 fingerprints for deduplication, chain-of-custody notes, and comparison workflows.</p>
+          <div class="feature-card__tags">
+            <span>MD5</span>
+            <span>SHA256</span>
+            <span>Integrity Check</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--b" aria-hidden="true">📋</div>
+          <h3>Forensic Timeline</h3>
+          <p>Structured metadata and anomaly flags to map events across time, devices, and software signatures.</p>
+          <div class="feature-card__tags">
+            <span>Timeline View</span>
+            <span>Anomaly Flag</span>
+            <span>Event Mapping</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--c" aria-hidden="true">🖼️</div>
+          <h3>Image Comparison</h3>
+          <p>Side-by-side uploads with pixel difference maps, similarity percentage, and hash equality checks.</p>
+          <div class="feature-card__tags">
+            <span>Pixel Diff</span>
+            <span>Similarity %</span>
+            <span>Hash Match</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--d" aria-hidden="true">📁</div>
+          <h3>Batch Analysis</h3>
+          <p>Multi-file intake with per-image scoring and a consolidated exportable PDF for triage sessions.</p>
+          <div class="feature-card__tags">
+            <span>Multi-Upload</span>
+            <span>Summary Table</span>
+            <span>Batch PDF</span>
+          </div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--a" aria-hidden="true">📄</div>
+          <h3>PDF Case Report</h3>
+          <p>Automated report generation (fpdf2) suitable for academic or internal review documentation.</p>
+          <div class="feature-card__tags">
+            <span>fpdf2</span>
+            <span>Auto-Generate</span>
+            <span>Court-Ready</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="pipeline">
+      <p class="section__tag">// how it works</p>
+      <h2 class="section__title">Analysis Pipeline</h2>
+      <p class="section__subtitle">End-to-end flow from ingest to verdict—each stage feeds the next.</p>
+      <div class="pipeline">
+        <div class="pipeline__row">
+          <div class="pipeline__step">
+            <span class="pipeline__step-num">01</span>
+            <span class="pipeline__step-name">UPLOAD</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">→</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-num">02</span>
+            <span class="pipeline__step-name">METADATA</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">→</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-num">03</span>
+            <span class="pipeline__step-name">ELA SCAN</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">→</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-num">04</span>
+            <span class="pipeline__step-name">AI CHECK</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">→</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-num">05</span>
+            <span class="pipeline__step-name">HASH</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">→</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-num">06</span>
+            <span class="pipeline__step-name">VERDICT</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta">
+      <div class="cta__card">
+        <div class="terminal" aria-label="Example forensic output">
+          <span class="g">$</span> <span class="m">forensics-tool scan --image evidence.jpg</span><br>
+          <span class="m">→</span> <span class="m">loading...</span> <span class="g">✓</span><br>
+          <span class="m">→</span> ELA composite score: <span class="c">42.3</span> / 100<br>
+          <span class="m">→</span> declared type: <span class="c">JPEG</span> <span class="g">✓</span> magic bytes match<br>
+          <span class="m">→</span> SHA256: <span class="c">e3b0c442...</span><br>
+          <span class="m">→</span> deepfake likelihood: <span class="c">38%</span> (heuristic)<br>
+          <span class="m">→</span> <span class="w">verdict:</span> <span class="g">review recommended</span> <span class="g">✓</span>
+        </div>
+        <div class="cta__body">
+          <h2>Ready to Investigate?</h2>
+          <p>Upload a specimen to run the full pipeline, or compare two files for pixel-level differences.</p>
+          <a class="btn btn--primary" href="{{ url_for('upload') }}">▶ Start Analysis</a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>DIGITAL FORENSICS TOOL | BUILT WITH PYTHON + FLASK | ACADEMIC PROJECT</p>
+    </footer>
+  </div>
+</body>
+</html>

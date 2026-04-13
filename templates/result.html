@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+{% block title %}Analysis result{% endblock %}
+{% block content %}
+<article class="result-page">
+  <header class="page-header">
+    <h1 class="page-title">Analysis result</h1>
+    <p class="page-meta">Saved as <strong>{{ filename }}</strong></p>
+  </header>
+
+  <section class="result-section" aria-labelledby="sec-uploaded">
+    <h2 id="sec-uploaded" class="section-heading">Uploaded image</h2>
+    <figure class="section-figure">
+      <img
+        src="{{ url_for('uploaded_image', filename=filename) }}"
+        alt="Uploaded image"
+        class="preview-image"
+      >
+    </figure>
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-metadata">
+    <h2 id="sec-metadata" class="section-heading">Metadata</h2>
+    <p class="section-intro">
+      EXIF and other tags from ExifTool (if installed).
+    </p>
+    {% if metadata_error %}
+      <p class="panel-error" role="alert">{{ metadata_error }}</p>
+    {% elif metadata_rows %}
+      <dl class="panel-dl">
+        {% for label, value in metadata_rows %}
+          <dt>{{ label }}</dt>
+          <dd class="is-multiline">{{ value }}</dd>
+        {% endfor %}
+      </dl>
+    {% else %}
+      <p class="section-empty">No metadata was returned for this file.</p>
+    {% endif %}
+
+    {# Extra intelligence on top of raw tags — does not replace the table above #}
+    <div class="metadata-intel" aria-labelledby="sec-metadata-intel">
+      <h3 id="sec-metadata-intel" class="subsection-heading">Metadata Intelligence</h3>
+      <p class="section-intro section-intro--tight">
+        Heuristic checks on ExifTool data (editing software, stripped fields, times, GPS, device).
+      </p>
+      {% if metadata_intel.note %}
+        <p class="panel-error">{{ metadata_intel.note }}</p>
+      {% else %}
+        {% if metadata_intel.device_line %}
+          <p class="intel-device-line">{{ metadata_intel.device_line }}</p>
+        {% endif %}
+        {% if metadata_intel.gps_coordinates_text and metadata_intel.maps_url %}
+          <p class="intel-gps-line">
+            <span class="intel-coords">{{ metadata_intel.gps_coordinates_text }}</span>
+            ·
+            <a href="{{ metadata_intel.maps_url }}" target="_blank" rel="noopener noreferrer" class="intel-maps-link">Open in Google Maps</a>
+          </p>
+        {% endif %}
+        <ul class="intel-badge-list" role="list">
+          {% for b in metadata_intel.badges %}
+            <li>
+              <span class="intel-badge intel-badge--{{ b.level }}">{{ b.text }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-analysis">
+    <h2 id="sec-analysis" class="section-heading">Analysis</h2>
+    <p class="section-intro">
+      Basic checks from Pillow and a scan for bytes after the image end.
+    </p>
+
+    <div class="analysis-block">
+      <h3 class="subsection-heading">Image properties</h3>
+      {% if pillow_error %}
+        <p class="panel-error" role="alert">{{ pillow_error }}</p>
+      {% elif pillow_analysis %}
+        <dl class="panel-dl">
+          <dt>Dimensions</dt>
+          <dd>{{ pillow_analysis.width }} × {{ pillow_analysis.height }} px</dd>
+          <dt>Format</dt>
+          <dd>{{ pillow_analysis.format_label }}</dd>
+          <dt>Mode</dt>
+          <dd>{{ pillow_analysis.mode }}</dd>
+          <dt>File size</dt>
+          <dd>{{ pillow_analysis.file_size_label }}</dd>
+          <dt>Bytes per pixel</dt>
+          <dd>{% if pillow_analysis.bytes_per_pixel is not none %}{{ pillow_analysis.bytes_per_pixel }}{% else %}—{% endif %}</dd>
+        </dl>
+
+        {% if pillow_analysis.anomalies %}
+          <h4 class="mini-heading">Anomaly flags</h4>
+          <ul class="panel-list panel-list--warn">
+            {% for item in pillow_analysis.anomalies %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="panel-ok">No basic anomalies detected with current rules.</p>
+        {% endif %}
+
+        {% if pillow_analysis.notes %}
+          <h4 class="mini-heading">Compression &amp; format notes</h4>
+          <ul class="panel-list panel-list--notes">
+            {% for item in pillow_analysis.notes %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="analysis-block analysis-block--divider">
+      <h3 class="subsection-heading">Trailing bytes (hidden data)</h3>
+      <p class="section-intro section-intro--tight">
+        Checks whether the file is longer than the JPEG or PNG format says it should be.
+      </p>
+      {% if appended_data.suspicious %}
+        <p class="panel-error" role="alert">
+          <strong>Warning:</strong> {{ appended_data.summary }}
+        </p>
+        <p class="hidden-detail">{{ appended_data.detail }}</p>
+        {% if appended_data.extra_bytes is not none and appended_data.extra_bytes > 0 %}
+          <p class="hidden-extra">Extra bytes detected: <strong>{{ appended_data.extra_bytes }}</strong></p>
+        {% endif %}
+      {% else %}
+        <p class="panel-ok">{{ appended_data.summary }}</p>
+        <p class="hidden-detail">{{ appended_data.detail }}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-ela">
+    <h2 id="sec-ela" class="section-heading">ELA result</h2>
+    <p class="section-intro">
+      Error Level Analysis: recompress at a fixed JPEG quality and show the difference map.
+      Edited or differently compressed regions may stand out.
+    </p>
+    {% if ela_url %}
+      <figure class="section-figure section-figure--ela">
+        <img
+          src="{{ ela_url }}"
+          alt="ELA difference map"
+          class="preview-image"
+        >
+        <figcaption class="figure-caption">ELA map (amplified difference)</figcaption>
+      </figure>
+    {% else %}
+      <p class="panel-error" role="alert">Could not generate ELA for this file.</p>
+    {% endif %}
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-advanced-tamper">
+    <h2 id="sec-advanced-tamper" class="section-heading">Advanced Tampering Analysis</h2>
+    <p class="section-intro">
+      Extra heuristics beyond basic ELA: RGB histogram shape, regional noise consistency, and Canny edges.
+      Scores are 0 (lower concern) to 100 (higher concern); combined score is the average of the three.
+    </p>
+
+    <div class="tamper-combined">
+      <p class="tamper-combined-label">Advanced tampering score (average)</p>
+      <div class="tamper-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ advanced_tamper.combined_percent }}">
+        <div class="tamper-progress-fill" style="width: {{ advanced_tamper.combined_percent }}%"></div>
+      </div>
+      <p class="tamper-combined-value">{{ advanced_tamper.combined_score | round(1) }} / 100</p>
+    </div>
+
+    <div class="tamper-methods">
+      <div class="tamper-method">
+        <h3 class="subsection-heading">1. Histogram analysis</h3>
+        {% if advanced_tamper.histogram.error %}
+          <p class="panel-error">{{ advanced_tamper.histogram.error }}</p>
+        {% else %}
+          <span class="tamper-badge tamper-badge--{{ advanced_tamper.histogram.badge }}">{{ advanced_tamper.histogram.verdict }}</span>
+          <p class="tamper-detail">{{ advanced_tamper.histogram.detail }}</p>
+          <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.histogram.score | round(1) }}</strong> / 100</p>
+          {% if advanced_tamper.histogram.static_rel %}
+            <figure class="section-figure">
+              <img src="{{ url_for('static', filename=advanced_tamper.histogram.static_rel) }}" alt="RGB histogram" class="preview-image tamper-chart-img">
+              <figcaption class="figure-caption">RGB histogram chart</figcaption>
+            </figure>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <div class="tamper-method tamper-method--divider">
+        <h3 class="subsection-heading">2. Noise analysis</h3>
+        {% if advanced_tamper.noise.error %}
+          <p class="panel-error">{{ advanced_tamper.noise.error }}</p>
+        {% else %}
+          <span class="tamper-badge tamper-badge--{{ advanced_tamper.noise.badge }}">{{ advanced_tamper.noise.verdict }}</span>
+          <p class="tamper-detail">{{ advanced_tamper.noise.detail }}</p>
+          <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.noise.score | round(1) }}</strong> / 100</p>
+          {% if advanced_tamper.noise.static_rel %}
+            <figure class="section-figure">
+              <img src="{{ url_for('static', filename=advanced_tamper.noise.static_rel) }}" alt="Noise heatmap" class="preview-image">
+              <figcaption class="figure-caption">Laplacian magnitude heatmap (regional noise)</figcaption>
+            </figure>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <div class="tamper-method tamper-method--divider">
+        <h3 class="subsection-heading">3. Edge detection (Canny)</h3>
+        {% if advanced_tamper.edges.error %}
+          <p class="panel-error">{{ advanced_tamper.edges.error }}</p>
+        {% else %}
+          <span class="tamper-badge tamper-badge--{{ advanced_tamper.edges.badge }}">{{ advanced_tamper.edges.verdict }}</span>
+          <p class="tamper-detail">{{ advanced_tamper.edges.detail }}</p>
+          <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.edges.score | round(1) }}</strong> / 100</p>
+          {% if advanced_tamper.edges.static_rel %}
+            <figure class="section-figure">
+              <img src="{{ url_for('static', filename=advanced_tamper.edges.static_rel) }}" alt="Canny edges" class="preview-image">
+              <figcaption class="figure-caption">Canny edge map</figcaption>
+            </figure>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# AI deepfake block loads after page paint (can take several seconds); see fetch at bottom #}
+  <section
+    class="result-section"
+    id="ai-deepfake-section"
+    aria-labelledby="sec-deepfake"
+    data-deepfake-url="{{ url_for('api_ai_deepfake', filename=filename) }}"
+  >
+    <h2 id="sec-deepfake" class="section-heading">AI Deepfake Analysis</h2>
+    <p class="section-intro">
+      Pre-trained EfficientNet-B0 (torchvision) with optional custom 2-class head, plus OpenCV Haar
+      face detection and texture heuristics when no trained weights are present.
+    </p>
+
+    <div id="deepfake-loading" class="deepfake-loading" aria-live="polite">
+      <div class="deepfake-spinner" aria-hidden="true"></div>
+      <p class="deepfake-loading-text">Running AI analysis… this may take a few seconds.</p>
+    </div>
+
+    <div id="deepfake-result" class="deepfake-result" hidden>
+      <p class="deepfake-confidence-line">
+        <strong id="deepfake-pct">—</strong><span class="deepfake-confidence-suffix">% likely AI-generated</span>
+      </p>
+      <p class="deepfake-bar-label">Confidence (0% = likely real photograph, 100% = likely synthetic)</p>
+      <div
+        class="deepfake-meter"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        id="deepfake-meter"
+      >
+        <div class="deepfake-meter-fill" id="deepfake-meter-fill" style="width: 0%"></div>
+      </div>
+      <p id="deepfake-verdict" class="deepfake-verdict"></p>
+      <p id="deepfake-explain" class="deepfake-explain"></p>
+      <ul id="deepfake-details" class="deepfake-details" hidden></ul>
+      <p class="deepfake-disclaimer">
+        Note: AI detection is not 100% accurate — use as one signal among others, not as sole proof.
+      </p>
+    </div>
+
+    <div id="deepfake-error" class="panel-error" role="alert" hidden></div>
+  </section>
+
+  <section class="result-section result-section--summary" aria-labelledby="sec-summary">
+    <h2 id="sec-summary" class="section-heading">Forensic Report Summary</h2>
+    <p class="section-intro">
+      Automated rules only—not a substitute for expert review.
+    </p>
+
+    <dl class="summary-dl">
+      <dt>Metadata suspicious?</dt>
+      <dd>
+        {% if forensic.metadata_unknown %}
+          <span class="summary-unknown">Unknown</span>
+        {% elif forensic.metadata_suspicious %}
+          <span class="summary-yes">Yes</span>
+        {% else %}
+          <span class="summary-no">No</span>
+        {% endif %}
+      </dd>
+      <dt>Tampering likely?</dt>
+      <dd>
+        {% if forensic.tampering_unknown %}
+          <span class="summary-unknown">Unknown</span>
+        {% elif forensic.tampering_likely %}
+          <span class="summary-yes">Yes</span>
+        {% else %}
+          <span class="summary-no">No</span>
+        {% endif %}
+      </dd>
+      <dt>Hidden data detected?</dt>
+      <dd>
+        {% if forensic.hidden_data_detected %}
+          <span class="summary-yes">Yes</span>
+        {% else %}
+          <span class="summary-no">No</span>
+        {% endif %}
+      </dd>
+    </dl>
+
+    <p class="summary-conclusion {% if forensic.conclusion == 'Possibly Tampered' %}summary-conclusion--warn{% else %}summary-conclusion--ok{% endif %}">
+      <span class="summary-conclusion-label">Conclusion:</span>
+      {{ forensic.conclusion }}
+    </p>
+
+    {% if forensic.reason_lines %}
+      <ul class="summary-reasons">
+        {% for line in forensic.reason_lines %}
+          <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <p class="page-footer-link"><a href="{{ url_for('upload') }}">Upload another image</a></p>
+</article>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var sec = document.getElementById("ai-deepfake-section");
+  if (!sec) return;
+  var url = sec.getAttribute("data-deepfake-url");
+  var loading = document.getElementById("deepfake-loading");
+  var resultEl = document.getElementById("deepfake-result");
+  var errEl = document.getElementById("deepfake-error");
+  var pctEl = document.getElementById("deepfake-pct");
+  var fillEl = document.getElementById("deepfake-meter-fill");
+  var meterEl = document.getElementById("deepfake-meter");
+  var verdictEl = document.getElementById("deepfake-verdict");
+  var explainEl = document.getElementById("deepfake-explain");
+  var detailsEl = document.getElementById("deepfake-details");
+
+  function showError(msg) {
+    if (loading) loading.hidden = true;
+    if (resultEl) resultEl.hidden = true;
+    if (errEl) {
+      errEl.textContent = msg;
+      errEl.hidden = false;
+    }
+  }
+
+  fetch(url, { credentials: "same-origin" })
+    .then(function (r) {
+      if (!r.ok) throw new Error("Request failed (" + r.status + ")");
+      return r.json();
+    })
+    .then(function (data) {
+      if (!data.ok) {
+        showError(data.error || "AI analysis failed.");
+        return;
+      }
+      if (loading) loading.hidden = true;
+      if (errEl) errEl.hidden = true;
+      if (resultEl) resultEl.hidden = false;
+
+      var p = data.confidence_ai_generated_percent;
+      var bar = data.bar_percent;
+      if (pctEl) pctEl.textContent = typeof p === "number" ? p.toFixed(1) : "—";
+      if (fillEl) fillEl.style.width = (bar != null ? bar : 0) + "%";
+      if (meterEl) meterEl.setAttribute("aria-valuenow", String(bar != null ? bar : 0));
+
+      if (verdictEl) {
+        verdictEl.textContent = data.verdict || "";
+        verdictEl.className = "deepfake-verdict deepfake-verdict--" + (data.verdict_key || "uncertain");
+      }
+      if (explainEl) explainEl.textContent = data.explanation || "";
+
+      if (detailsEl && data.detail_lines && data.detail_lines.length) {
+        detailsEl.innerHTML = "";
+        data.detail_lines.forEach(function (line) {
+          var li = document.createElement("li");
+          li.textContent = line;
+          detailsEl.appendChild(li);
+        });
+        detailsEl.hidden = false;
+      } else if (detailsEl) {
+        detailsEl.hidden = true;
+      }
+    })
+    .catch(function () {
+      showError("Could not load AI analysis. Check your connection and try refreshing the page.");
+    });
+})();
+</script>
+{% endblock %}
