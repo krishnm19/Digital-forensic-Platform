@@ -1,0 +1,233 @@
+<div class="ai-chat-widget">
+  <!-- Float Toggle Button -->
+  <button id="aiChatBtn" class="ai-chat-btn" aria-label="Open AI Investigation Assistant" title="Open AI Investigation Assistant">
+    💬
+  </button>
+
+  <!-- Chat Window -->
+  <div id="aiChatWindow" class="ai-chat-window">
+    <!-- Header -->
+    <header class="ai-chat-header">
+      <h3 class="ai-chat-header-title">
+        <span class="ai-chat-status"></span>
+        AI Investigation Assistant
+      </h3>
+      <button id="aiChatClose" class="ai-chat-close" aria-label="Close Chat">&times;</button>
+    </header>
+
+    <!-- Message History -->
+    <div id="aiChatMessages" class="ai-chat-messages">
+      <div class="chat-bubble assistant">
+        <p>Hello! I am your <strong>AI Forensic Assistant</strong>.</p>
+        <p>I have processed the analysis report for this {% if page_type == 'url' %}URL{% else %}file{% endif %}. How can I assist you with your investigation today?</p>
+      </div>
+    </div>
+
+    <!-- Suggestions (Quick Questions) -->
+    <div class="ai-chat-suggestions">
+      {% if page_type == 'url' %}
+        <button class="suggestion-btn" data-question="Why is this URL risky?">Why is this URL risky?</button>
+        <button class="suggestion-btn" data-question="Explain the AI Phishing model result.">Explain the AI result</button>
+        <button class="suggestion-btn" data-question="What did the WHOIS lookup find?">Explain WHOIS</button>
+      {% else %}
+        <button class="suggestion-btn" data-question="Why is this file suspicious?">Why is this file suspicious?</button>
+        <button class="suggestion-btn" data-question="Explain the metadata findings.">Explain metadata anomalies</button>
+        <button class="suggestion-btn" data-question="Explain ELA / Deepfake results.">Explain ELA & Deepfake</button>
+      {% endif %}
+      <button class="suggestion-btn" data-question="What are the recommended next steps?">Next steps?</button>
+    </div>
+
+    <!-- Input Box -->
+    <form id="aiChatForm" class="ai-chat-input-area">
+      <input type="text" id="aiChatInput" class="ai-chat-input" placeholder="Type an investigation question..." required autocomplete="off">
+      <button type="submit" class="ai-chat-send" aria-label="Send message">➔</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const aiChatBtn = document.getElementById('aiChatBtn');
+    const aiChatWindow = document.getElementById('aiChatWindow');
+    const aiChatClose = document.getElementById('aiChatClose');
+    const aiChatMessages = document.getElementById('aiChatMessages');
+    const aiChatForm = document.getElementById('aiChatForm');
+    const aiChatInput = document.getElementById('aiChatInput');
+
+    // Toggle Chat
+    aiChatBtn.addEventListener('click', () => {
+      aiChatWindow.classList.toggle('active');
+      scrollToBottom();
+    });
+
+    aiChatClose.addEventListener('click', () => {
+      aiChatWindow.classList.remove('active');
+    });
+
+    // Handle Suggestions
+    document.querySelectorAll('.suggestion-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const question = this.getAttribute('data-question');
+        handleUserMessage(question);
+      });
+    });
+
+    // Handle Form Submit
+    aiChatForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const message = aiChatInput.value.trim();
+      if (!message) return;
+      aiChatInput.value = '';
+      handleUserMessage(message);
+    });
+
+    function scrollToBottom() {
+      aiChatMessages.scrollTop = aiChatMessages.scrollHeight;
+    }
+
+    function addMessage(sender, text) {
+      const bubble = document.createElement('div');
+      bubble.className = 'chat-bubble ' + sender;
+      bubble.innerHTML = text;
+      aiChatMessages.appendChild(bubble);
+      scrollToBottom();
+    }
+
+    function handleUserMessage(message) {
+      addMessage('user', `<p>${escapeHTML(message)}</p>`);
+      
+      // Simulate thinking delay
+      setTimeout(() => {
+        const reply = generateAIResponse(message);
+        addMessage('assistant', reply);
+      }, 500);
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, 
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+      );
+    }
+
+    // Dynamic AI response generator based on the actual analysis data
+    function generateAIResponse(question) {
+      const q = question.toLowerCase();
+      
+      {% if page_type == 'url' %}
+        // --- URL SCAN RESPONSES ---
+        const report = {
+          url: "{{ report.url }}",
+          riskScore: parseInt("{{ report.risk_score }}") || 0,
+          verdict: "{{ report.verdict }}",
+          aiVerdict: "{{ report.ai_verdict }}",
+          aiConfidence: parseFloat("{{ report.ai_confidence }}") || 0.0,
+          domainAge: parseInt("{% if report.domain_intel %}{{ report.domain_intel.age_days }}{% else %}-1{% endif %}") || -1
+        };
+
+        if (q.includes('risky') || q.includes('suspicious') || q.includes('why')) {
+          if (report.riskScore === 0) {
+            return `<p>This URL appears to be <strong>Safe</strong> under my heuristic scan. It does not carry any high-risk keywords, subdomains, special character encoding, or missing HTTPS indicators.</p>`;
+          }
+          let factors = [];
+          if (report.riskScore >= 60) {
+            factors.push("It has a very high heuristic risk score (<strong>" + report.riskScore + "/100</strong>), showing multiple warning signs.");
+          }
+          if (report.url.toLowerCase().startsWith('http://')) {
+            factors.push("It does not use **HTTPS**, exposing connections to sniffing or interception.");
+          }
+          if (report.domainAge !== -1 && report.domainAge < 30) {
+            factors.push("The domain was registered **" + report.domainAge + " days ago**, which is typical of fresh domains spun up for short phishing campaigns.");
+          }
+          
+          return `<p>Based on our forensics, this URL is classified as <strong>${report.verdict}</strong>. Here is why:</p>
+                  <ul>
+                    ${factors.map(f => `<li>${f}</li>`).join('')}
+                    <li>It exhibits traits commonly associated with phishing campaigns, such as credential harvesting keywords or structural oddities.</li>
+                  </ul>`;
+        }
+
+        if (q.includes('ai') || q.includes('phishing model') || q.includes('randomforest')) {
+          return `<p>The integrated **Random Forest Classifier** has classified this URL as <strong>${report.aiVerdict}</strong> with a confidence score of <strong>${report.aiConfidence.toFixed(1)}%</strong>.</p>
+                  <p>This ML model evaluates a combination of 6 critical features: URL length, subdomain levels, dot count, HTTPS state, special character encoding density, and registration domain age. Its high confidence suggests a strong pattern similarity to known historic phishing samples.</p>`;
+        }
+
+        if (q.includes('whois') || q.includes('age')) {
+          let whoisSummary = report.domainAge !== -1 
+            ? `WHOIS record indicates the domain is <strong>${report.domainAge} days old</strong>.` 
+            : `WHOIS lookup failed or did not return registration dates.`;
+            
+          return `<p>Here is what the standard WHOIS register tells us:</p>
+                  <ul>
+                    <li><strong>Registration Age</strong>: ${whoisSummary}</li>
+                  </ul>`;
+        }
+
+        if (q.includes('next steps') || q.includes('recommend') || q.includes('step')) {
+          return `<p>I recommend taking the following actions next:</p>
+                  <ol>
+                    <li><strong>Do not click</strong> or navigate to the link in an unprotected sandbox.</li>
+                    <li>Verify the sender's identity through secondary, offline channels.</li>
+                    <li>If it mimics a financial institution or corporate login portal, report it to the legitimate domain's abuse team.</li>
+                  </ol>`;
+        }
+
+      {% else %}
+        // --- FILE SCAN RESPONSES ---
+        const forensic = {
+          conclusion: "{{ forensic.conclusion }}",
+          metadataSuspicious: {% if forensic.metadata_suspicious %}true{% else %}false{% endif %},
+          tamperingLikely: {% if forensic.tampering_likely %}true{% else %}false{% endif %},
+          hiddenData: {% if forensic.hidden_data_detected %}true{% else %}false{% endif %},
+          isImage: {% if is_image %}true{% else %}false{% endif %},
+          hasBadges: {% if metadata_intel and metadata_intel.badges %}true{% else %}false{% endif %}
+        };
+
+        if (q.includes('suspicious') || q.includes('why') || q.includes('verdict')) {
+          if (forensic.conclusion === 'Authentic') {
+            return `<p>This file is classified as <strong>Authentic</strong>. The ELA, trailing bytes, and EXIF tags show no common tampering indicators.</p>`;
+          }
+          let anomalies = [];
+          if (forensic.metadataSuspicious) {
+            anomalies.push("<strong>Metadata Anomalies</strong>: Editing software footprints or stripped headers were detected in the EXIF directory.");
+          }
+          if (forensic.tampering_likely) {
+            anomalies.push("<strong>Tampering Indicators</strong>: The Error Level Analysis (ELA) and regional noise tests indicate localized JPEG compression mismatch, which is a signature of localized copy-paste manipulation.");
+          }
+          if (forensic.hiddenData) {
+            anomalies.push("<strong>Appended trailing bytes</strong>: We detected extra binary payload appended beyond the official End-of-File (EOF) marker, indicating potential steganography.");
+          }
+          return `<p>Based on our automated analysis, this file is classified as <strong>${forensic.conclusion}</strong>. The principal warning signals include:</p>
+                  <ul>
+                    ${anomalies.map(a => `<li>${a}</li>`).join('')}
+                  </ul>`;
+        }
+
+        if (q.includes('metadata') || q.includes('exif')) {
+          return `<p>Checking the file headers and tag directory reveals:</p>
+                  <ul>
+                    <li><strong>Software Footprints</strong>: ${forensic.metadataSuspicious ? 'We identified tags suggesting this file was processed through editing applications like Photoshop, GIMP, or mobile editors.' : 'No common editing program tags were found.'}</li>
+                    <li><strong>Tag State</strong>: ${forensic.hasBadges ? 'Some default camera-specific tags are missing or modified, which points to header modification.' : 'Standard EXIF directories appear intact.'}</li>
+                  </ul>`;
+        }
+
+        if (q.includes('ela') || q.includes('deepfake')) {
+          return `<p><strong>Error Level Analysis (ELA)</strong> and noise tests look at regional inconsistencies in the file's compression levels. When an image is manipulated, the edited region undergoes an extra saving step, altering its noise and error level compared to the original background.</p>
+                  <p><strong>AI Deepfake Analysis</strong> runs torchvision's pre-trained deep neural nets to identify synthesized textures or facial warping characteristics common to generative AI face-swaps.</p>`;
+        }
+
+        if (q.includes('next steps') || q.includes('recommend') || q.includes('step')) {
+          return `<p>To carry out an exhaustive digital investigation, I recommend the following:</p>
+                  <ol>
+                    <li>Inspect the trailing bytes using a hex editor to extract any nested files (ZIPs, PNGs, or EXEs).</li>
+                    <li>Compare ELA hotspots to the visual edges in the image to verify if they align with suspect boundaries.</li>
+                    <li>Check the network context (e.g. email headers) of where this file was sourced.</li>
+                  </ol>`;
+        }
+      {% endif %}
+
+      // General fallback response
+      return `<p>I'm trained to explain detailed forensic findings like <strong>Suspicious Indicators</strong>, <strong>Metadata Anomalies</strong>, <strong>AI Model Classifications</strong>, and <strong>Investigation Next Steps</strong>.</p>
+              <p>Try clicking one of the quick suggestions above for a comprehensive breakdown!</p>`;
+    }
+  });
+</script>

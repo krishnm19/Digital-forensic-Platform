@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}URL Scanner{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">URL Scanner</h1>
+    <p class="hint">
+      Paste a link to check for common phishing indicators: HTTPS, length, IP hosts,
+      suspicious words, subdomains, encoding, known shorteners, and WHOIS domain intelligence.
+    </p>
+  </div>
+
+  <form action="{{ url_for('url_scanner') }}" method="post" class="url-scan-form">
+    <label for="url" class="url-scan-label">URL to analyze</label>
+    <input
+      type="text"
+      id="url"
+      name="url"
+      class="url-scan-input"
+      placeholder="https://example.com/path"
+      value="{{ submitted_url or '' }}"
+      required
+      autocomplete="off"
+      spellcheck="false"
+    >
+    <p class="url-scan-help">Example: https://secure-login.example-bank.com/verify?id=123</p>
+
+    <div class="upload-actions">
+      <button type="submit" class="btn btn-primary">Scan URL</button>
+    </div>
+  </form>
+{% endblock %}

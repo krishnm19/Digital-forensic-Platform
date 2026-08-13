@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}URL scan result{% endblock %}
+{% block content %}
+<article class="result-page url-scan-result">
+  <header class="page-header">
+    <h1 class="page-title">URL scan report</h1>
+    <p class="page-meta">Analyzed link</p>
+    <p class="url-scan-analyzed mono">{{ report.url }}</p>
+    {% if report.normalized_url != report.url %}
+      <p class="url-scan-normalized">
+        Normalized: <span class="mono">{{ report.normalized_url }}</span>
+      </p>
+    {% endif %}
+  </header>
+
+  {% include "partials/url_scan_sections.html" %}
+
+  <p class="page-footer-link">
+    <a href="{{ url_for('url_scanner') }}">Scan another URL</a>
+  </p>
+</article>
+
+{% set page_type = 'url' %}
+{% include "partials/ai_assistant.html" %}
+{% endblock %}

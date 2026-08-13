@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Comparison results{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">Comparison results</h1>
+    <p class="hint">Hash check, pixel difference map, and similarity score.</p>
+  </div>
+
+  <!-- Original images side by side -->
+  <section class="result-section" aria-label="Uploaded images">
+    <div class="compare-pair">
+      <figure class="compare-figure">
+        <figcaption class="compare-caption">Image 1</figcaption>
+        <img src="{{ image1_url }}" alt="First uploaded image" class="compare-img">
+      </figure>
+      <figure class="compare-figure">
+        <figcaption class="compare-caption">Image 2</figcaption>
+        <img src="{{ image2_url }}" alt="Second uploaded image" class="compare-img">
+      </figure>
+    </div>
+  </section>
+
+  <!-- Pillow ImageChops difference, saved under static/compare/ -->
+  <section class="result-section" aria-labelledby="diff-heading">
+    <h2 id="diff-heading" class="section-heading">Pixel difference</h2>
+    <p class="compare-section-desc">
+      Brighter areas show where pixels differ after both images are aligned to the same size.
+    </p>
+    <div class="compare-diff-wrap">
+      <img src="{{ diff_url }}" alt="Visual difference between the two images" class="compare-diff-img">
+    </div>
+  </section>
+
+  <!-- MD5 + SHA256: identical byte-for-byte or not -->
+  <section class="result-section" aria-labelledby="hash-heading">
+    <h2 id="hash-heading" class="section-heading">Hash comparison</h2>
+    <div class="compare-hash-grid">
+      <div>
+        <p class="compare-hash-label">Image 1</p>
+        <p class="mono compare-hash-line"><strong>MD5</strong> {{ md5_a }}</p>
+        <p class="mono compare-hash-line"><strong>SHA-256</strong> {{ sha256_a }}</p>
+      </div>
+      <div>
+        <p class="compare-hash-label">Image 2</p>
+        <p class="mono compare-hash-line"><strong>MD5</strong> {{ md5_b }}</p>
+        <p class="mono compare-hash-line"><strong>SHA-256</strong> {{ sha256_b }}</p>
+      </div>
+    </div>
+    {% if hashes_identical %}
+      <p class="compare-hash-verdict compare-hash-verdict--ok">Identical Files ✅</p>
+    {% else %}
+      <p class="compare-hash-verdict compare-hash-verdict--warn">Files are Different ⚠️</p>
+    {% endif %}
+  </section>
+
+  <!-- Numpy-based similarity as a progress bar (0% = different, 100% = same pixels) -->
+  <section class="result-section" aria-labelledby="sim-heading">
+    <h2 id="sim-heading" class="section-heading">Similarity score</h2>
+    <p class="tamper-combined-label">Pixel similarity (after alignment)</p>
+    <div class="tamper-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ similarity_bar }}">
+      <div class="tamper-progress-fill" style="width: {{ similarity_bar }}%;"></div>
+    </div>
+    <p class="tamper-combined-value">{{ similarity_percent }}%</p>
+  </section>
+
+  <!-- Verdict from thresholds in image_compare.run_comparison -->
+  <section class="result-section" aria-labelledby="verdict-heading">
+    <h2 id="verdict-heading" class="section-heading">Verdict</h2>
+    {% if verdict_key == 'identical' %}
+      <span class="tamper-badge tamper-badge--normal">{{ verdict }}</span>
+    {% elif verdict_key == 'minor' %}
+      <span class="tamper-badge tamper-badge--suspicious">{{ verdict }}</span>
+    {% else %}
+      <span class="tamper-badge tamper-badge--high">{{ verdict }}</span>
+    {% endif %}
+  </section>
+
+  <p class="back-row">
+    <a href="{{ url_for('compare') }}" class="btn btn-primary">Compare other images</a>
+  </p>
+{% endblock %}

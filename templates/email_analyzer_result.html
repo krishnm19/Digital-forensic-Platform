@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Email header report{% endblock %}
+{% block content %}
+<article class="result-page email-report">
+  <header class="page-header">
+    <h1 class="page-title">Email forensic report</h1>
+    <p class="page-meta">Header authentication &amp; routing analysis</p>
+  </header>
+
+  <section class="result-section result-section--threat" aria-labelledby="sec-phishing">
+    <h2 id="sec-phishing" class="section-heading">Phishing likelihood</h2>
+    <p class="url-scan-verdict">
+      <span class="tamper-badge tamper-badge--{% if report.phishing_verdict_key == 'low' %}normal{% elif report.phishing_verdict_key == 'moderate' %}suspicious{% else %}high{% endif %}">
+        {{ report.phishing_verdict }}
+      </span>
+    </p>
+    <p class="section-intro section-intro--tight">
+      Automated assessment from SPF, DKIM, sender alignment, and Received-path heuristics.
+    </p>
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-risk">
+    <h2 id="sec-risk" class="section-heading">Risk level</h2>
+    <p class="url-scan-verdict">
+      <span class="tamper-badge tamper-badge--{% if report.risk_level_key == 'low' %}normal{% elif report.risk_level_key == 'medium' %}suspicious{% else %}high{% endif %}">
+        {{ report.risk_level }} risk
+      </span>
+    </p>
+    <div class="tamper-combined">
+      <p class="tamper-combined-label">Risk score</p>
+      <div class="tamper-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ report.risk_score }}">
+        <div class="tamper-progress-fill" style="width: {{ report.risk_score }}%"></div>
+      </div>
+      <p class="tamper-combined-value">{{ report.risk_score }} / 100</p>
+    </div>
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-extracted">
+    <h2 id="sec-extracted" class="section-heading">Extracted header data</h2>
+    <dl class="panel-dl domain-intel-dl">
+      <dt>From</dt>
+      <dd class="mono is-multiline">{{ report.from_address or '—' }}</dd>
+
+      <dt>Return-Path</dt>
+      <dd class="mono is-multiline">{{ report.return_path or '—' }}</dd>
+
+      <dt>Reply-To</dt>
+      <dd class="mono is-multiline">{{ report.reply_to or '—' }}</dd>
+
+      <dt>Sender IP (origin hop)</dt>
+      <dd class="mono">{{ report.sender_ip or '—' }}</dd>
+
+      <dt>SPF result</dt>
+      <dd>
+        {% if report.spf_result %}
+          <span class="email-auth email-auth--{% if report.spf_result == 'pass' %}pass{% elif report.spf_result in ['fail', 'permerror'] %}fail{% else %}warn{% endif %}">
+            {{ report.spf_result|upper }}
+          </span>
+        {% else %}
+          —
+        {% endif %}
+      </dd>
+
+      <dt>DKIM result</dt>
+      <dd>
+        {% if report.dkim_result %}
+          <span class="email-auth email-auth--{% if report.dkim_result == 'pass' %}pass{% elif report.dkim_result == 'fail' %}fail{% else %}warn{% endif %}">
+            {{ report.dkim_result|upper }}
+          </span>
+        {% else %}
+          —
+        {% endif %}
+      </dd>
+    </dl>
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-received">
+    <h2 id="sec-received" class="section-heading">Received path</h2>
+    <p class="section-intro section-intro--tight">
+      Mail route from sender to your inbox (top = final delivery, bottom = earliest hop).
+    </p>
+    {% if report.received_path %}
+      <ol class="received-path-list">
+        {% for hop in report.received_path %}
+          <li class="received-hop mono">{{ hop }}</li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="section-empty">No Received headers were found in the pasted text.</p>
+    {% endif %}
+  </section>
+
+  <section class="result-section" aria-labelledby="sec-findings">
+    <h2 id="sec-findings" class="section-heading">Forensic findings</h2>
+    <ul class="url-check-list">
+      {% for item in report.findings %}
+        <li class="url-check-item url-check-item--{{ item.status }}">
+          <div class="url-check-head">
+            <span class="url-check-status">{{ item.status }}</span>
+            <h3 class="url-check-title">{{ item.title }}</h3>
+            {% if item.risk_points > 0 %}
+              <span class="url-check-points">+{{ item.risk_points }} risk</span>
+            {% endif %}
+          </div>
+          <p class="url-check-detail">{{ item.detail }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <p class="page-footer-link">
+    <a href="{{ url_for('email_analyzer') }}">Analyze another message</a>
+  </p>
+</article>
+{% endblock %}

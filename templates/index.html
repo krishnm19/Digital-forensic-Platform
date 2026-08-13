@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Forensics & Threat Intelligence Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    /* --- Premium Light Theme Tokens --- */
+    :root {
+      --bg-main: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-secondary: #f1f5f9;
+      --accent-primary: #6366f1; /* Indigo */
+      --accent-purple: #8b5cf6;  /* Violet */
+      --accent-cyan: #0ea5e9;    /* Sky */
+      --accent-green: #10b981;   /* Emerald */
+      --warning: #f59e0b;        /* Amber */
+      --danger: #ef4444;         /* Rose */
+      --text-primary: #0f172a;   /* Slate-900 */
+      --text-secondary: #334155; /* Slate-700 */
+      --text-muted: #64748b;     /* Slate-500 */
+      --border: #e2e8f0;         /* Slate-200 */
+      --border-hover: rgba(99, 102, 241, 0.25);
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 20px -2px rgba(148, 163, 184, 0.12);
+      --shadow-lg: 0 10px 30px -4px rgba(148, 163, 184, 0.16);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-weight: 400;
+      color: var(--text-secondary);
+      background-color: var(--bg-main);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient cybersecurity tech-grid & slow floating blur blobs */
+    .page-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-color: var(--bg-main);
+      background-image: 
+        radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+        linear-gradient(rgba(99, 102, 241, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
+      background-size: 20px 20px, 40px 40px, 40px 40px;
+    }
+
+    .page-bg::before,
+    .page-bg::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+    }
+
+    .page-bg::before {
+      width: min(70vw, 550px);
+      height: min(70vw, 550px);
+      top: -10%;
+      left: -5%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, transparent 70%);
+      animation: floatBlob1 20s ease-in-out infinite;
+    }
+
+    .page-bg::after {
+      width: min(80vw, 650px);
+      height: min(80vw, 650px);
+      bottom: -10%;
+      right: -8%;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.1) 0%, transparent 70%);
+      animation: floatBlob2 25s ease-in-out infinite;
+    }
+
+    @keyframes floatBlob1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(40px, -20px) scale(1.05); }
+    }
+
+    @keyframes floatBlob2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-30px, 40px) scale(0.95); }
+    }
+
+    /* --- Page wrap --- */
+    .page-wrap {
+      position: relative;
+      z-index: 1;
+      padding-top: 64px;
+    }
+
+    /* --- Compact Hero --- */
+    .hero {
+      min-height: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 3rem 1.5rem 3.5rem;
+      margin-top: 1rem;
+    }
+
+    .hero__badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent-primary);
+      padding: 0.5rem 1rem;
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.8);
+      margin-bottom: 1.75rem;
+      box-shadow: var(--shadow-sm);
+      animation: fadeUp 0.6s ease forwards;
+      opacity: 0;
+    }
+
+    .hero__badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 6px var(--accent-green);
+    }
+
+    .hero h1 {
+      margin: 0 0 1.25rem;
+      font-family: var(--font-sans);
+      font-weight: 800;
+      font-size: clamp(2rem, 5vw, 3.20rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      max-width: 900px;
+    }
+
+    .hero__line1 {
+      color: var(--text-primary);
+      display: block;
+      animation: fadeUp 0.6s ease forwards;
+      opacity: 0;
+      animation-delay: 0.1s;
+    }
+
+    .hero__line2 {
+      display: block;
+      background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-purple) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: fadeUp 0.6s ease forwards;
+      opacity: 0;
+      animation-delay: 0.2s;
+    }
+
+    .hero__sub {
+      max-width: 720px;
+      margin: 0 auto 2.25rem;
+      color: var(--text-muted);
+      font-size: 1.025rem;
+      font-weight: 400;
+      line-height: 1.6;
+      animation: fadeUp 0.6s ease forwards;
+      opacity: 0;
+      animation-delay: 0.3s;
+    }
+
+    .hero__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      justify-content: center;
+      margin-bottom: 3rem;
+      animation: fadeUp 0.6s ease forwards;
+      opacity: 0;
+      animation-delay: 0.4s;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(15px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 0.8rem 1.75rem;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .btn--primary {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn--primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+      filter: brightness(1.05);
+    }
+
+    .btn--secondary {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    .btn--secondary:hover {
+      background: #f8fafc;
+      border-color: rgba(203, 213, 225, 0.8);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+
+    /* --- Stats bar --- */
+    .hero__stats {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0;
+      max-width: 960px;
+      margin: 0 auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.7);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      animation: fadeUp 0.6s ease forwards;
+      opacity: 0;
+      animation-delay: 0.5s;
+    }
+
+    .hero__stat {
+      flex: 1 1 180px;
+      padding: 1.25rem 1.5rem;
+      text-align: center;
+      border-left: 1px solid var(--border);
+    }
+
+    .hero__stat:first-child {
+      border-left: none;
+    }
+
+    .hero__stat-val {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent-primary);
+      line-height: 1;
+      margin-bottom: 0.25rem;
+    }
+
+    .hero__stat-lbl {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* --- Section common --- */
+    .section {
+      padding: 6rem 2rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .section__tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent-primary);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin: 0 0 0.6rem;
+    }
+
+    .section__title {
+      font-family: var(--font-sans);
+      font-weight: 800;
+      font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+      color: var(--text-primary);
+      margin: 0 0 0.75rem;
+      letter-spacing: -0.02em;
+    }
+
+    .section__subtitle {
+      color: var(--text-muted);
+      font-size: 1rem;
+      max-width: 600px;
+      margin: 0 0 3.5rem;
+      line-height: 1.6;
+    }
+
+    /* --- Features grid --- */
+    .features-wrap {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .feature-card {
+      position: relative;
+      background: var(--bg-card);
+      padding: 2.25rem 2rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      transition: all 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .feature-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-purple));
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--border-hover);
+    }
+
+    .feature-card:hover::before {
+      opacity: 1;
+    }
+
+    .feature-card__icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .feature-card__icon--file { background: rgba(99, 102, 241, 0.1); color: var(--accent-primary); }
+    .feature-card__icon--url { background: rgba(14, 165, 233, 0.1); color: var(--accent-cyan); }
+    .feature-card__icon--qr { background: rgba(16, 185, 129, 0.1); color: var(--accent-green); }
+    .feature-card__icon--email { background: rgba(139, 92, 246, 0.10); color: var(--accent-purple); }
+    .feature-card__icon--malware { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+    .feature-card__icon--dash { background: rgba(245, 158, 11, 0.1); color: var(--warning); }
+
+    .feature-card h3 {
+      font-family: var(--font-sans);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 0.75rem;
+    }
+
+    .feature-card p {
+      margin: 0 0 1.5rem;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      flex-grow: 1;
+    }
+
+    .feature-card__link {
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--accent-primary);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      transition: gap 0.2s;
+    }
+
+    .feature-card:hover .feature-card__link {
+      gap: 0.45rem;
+    }
+
+    /* --- Pipeline workflow --- */
+    .pipeline {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: rgba(255, 255, 255, 0.6);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      padding: 2.5rem 1.5rem;
+    }
+
+    .pipeline__row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      justify-content: space-between;
+    }
+
+    .pipeline__step {
+      flex: 1;
+      text-align: center;
+      padding: 1.5rem 1rem;
+      position: relative;
+    }
+
+    .pipeline__step-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--bg-secondary);
+      border: 2px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 0.85rem;
+      transition: all 0.25s;
+    }
+
+    .pipeline__step:hover .pipeline__step-circle {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #ffffff;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.3);
+    }
+
+    .pipeline__step-name {
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: block;
+      margin-bottom: 0.35rem;
+    }
+
+    .pipeline__step-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .pipeline__arrow {
+      font-family: var(--font-mono);
+      color: var(--border);
+      align-self: center;
+      font-size: 1.5rem;
+      padding: 0 0.5rem;
+      flex-shrink: 0;
+    }
+
+    /* --- CTA Section --- */
+    .cta {
+      padding-bottom: 6rem;
+    }
+
+    .cta__card {
+      max-width: 800px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .terminal {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.65;
+      padding: 1.5rem;
+      background: #0f172a; /* Dark slate for high contrast */
+      color: #cbd5e1;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .terminal .g { color: var(--accent-green); }
+    .terminal .c { color: var(--accent-cyan); }
+    .terminal .m { color: var(--text-muted); }
+    .terminal .w { color: var(--warning); }
+    .terminal .p { color: var(--accent-purple); }
+
+    .cta__body {
+      padding: 3rem 2rem;
+      text-align: center;
+    }
+
+    .cta__body h2 {
+      font-family: var(--font-sans);
+      font-weight: 800;
+      font-size: 1.5rem;
+      margin: 0 0 0.75rem;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .cta__body p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin: 0 0 1.75rem;
+    }
+
+    /* --- Footer --- */
+    .site-footer {
+      padding: 3rem 2rem 4rem;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+    }
+
+    .site-footer p {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* --- Responsive --- */
+    @media (max-width: 900px) {
+      .pipeline__row {
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      .pipeline__arrow {
+        display: none;
+      }
+      
+      .pipeline__step::after {
+        display: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .site-nav {
+        flex-direction: column;
+        gap: 0.85rem;
+        padding: 1rem;
+      }
+
+      .page-wrap {
+        padding-top: 100px;
+      }
+
+      .hero {
+        min-height: auto;
+        padding-top: 3rem;
+      }
+
+      .hero__stat {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+
+      .hero__stat:first-child {
+        border-top: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <header class="navbar">
+    <div class="navbar-container navbar-inner">
+      <a href="{{ url_for('index') }}" class="navbar-brand">
+        <svg class="navbar-brand-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span>Cyber Forensics Suite</span>
+      </a>
+      <nav class="navbar-nav" aria-label="Main navigation">
+        <a href="{{ url_for('index') }}" class="navbar-link {% if request.endpoint == 'index' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('dashboard') }}" class="navbar-link {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('upload') }}" class="navbar-link {% if request.endpoint == 'upload' or request.endpoint == 'upload_result' %}active{% endif %}">Upload</a>
+        <a href="{{ url_for('url_scanner') }}" class="navbar-link {% if request.endpoint == 'url_scanner' %}active{% endif %}">URL Scan</a>
+        <a href="{{ url_for('qr_scanner') }}" class="navbar-link {% if request.endpoint == 'qr_scanner' %}active{% endif %}">QR Scan</a>
+        <a href="{{ url_for('email_analyzer') }}" class="navbar-link {% if request.endpoint == 'email_analyzer' %}active{% endif %}">Email Analysis</a>
+        <a href="{{ url_for('compare') }}" class="navbar-link {% if request.endpoint == 'compare' %}active{% endif %}">Compare</a>
+        <a href="{{ url_for('batch') }}" class="navbar-link {% if request.endpoint == 'batch' or request.endpoint == 'batch_results' %}active{% endif %}">Batch Analysis</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-wrap">
+    <section class="hero">
+      <div class="hero__badge">
+        <span class="hero__badge-dot" aria-hidden="true"></span>
+        AI-Powered Cyber Forensics &amp; Threat Intelligence Platform
+      </div>
+      <h1>
+        <span class="hero__line1">Analyze Digital Evidence,</span>
+        <span class="hero__line2">Detect Tampering &amp; Expose Threats</span>
+      </h1>
+      <p class="hero__sub">
+        Expose high-fidelity image forensics to detect copy-move tampering, scan suspicious phishing URLs using local machine learning models, 
+        audit email header metadata records, detect disguised malware payloads, and get dynamic explanations with AI-assisted incident reports in a single, high-fidelity security sandbox.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="{{ url_for('upload') }}">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+          <span>File Forensics</span>
+        </a>
+        <a class="btn btn--secondary" href="{{ url_for('url_scanner') }}">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+          <span>Scan Suspicious URL</span>
+        </a>
+      </div>
+      <div class="hero__stats" role="list">
+        <div class="hero__stat" role="listitem">
+          <div class="hero__stat-val">14+</div>
+          <div class="hero__stat-lbl">Analysis Modules</div>
+        </div>
+        <div class="hero__stat" role="listitem">
+          <div class="hero__stat-val">AI</div>
+          <div class="hero__stat-lbl">Assisted Detection</div>
+        </div>
+        <div class="hero__stat" role="listitem">
+          <div class="hero__stat-val">PDF</div>
+          <div class="hero__stat-lbl">Automated Reporting</div>
+        </div>
+        <div class="hero__stat" role="listitem">
+          <div class="hero__stat-val">Batch</div>
+          <div class="hero__stat-lbl">File Analysis</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="capabilities">
+      <p class="section__tag">// modules</p>
+      <h2 class="section__title">Platform Capabilities</h2>
+      <p class="section__subtitle">
+        Modular diagnostic tools developed to audit digital files, investigate suspicious links, and expose hidden payloads.
+      </p>
+      
+      <div class="features-wrap">
+        <article class="feature-card">
+          <div>
+            <div class="feature-card__icon feature-card__icon--file" aria-hidden="true">🔍</div>
+            <h3>File Forensics</h3>
+            <p>Runs ExifTool header analysis, Error Level Analysis (ELA) compression scans, and neural network screening to evaluate image authenticities.</p>
+          </div>
+          <a class="feature-card__link" href="{{ url_for('upload') }}">Audit File &rarr;</a>
+        </article>
+
+        <article class="feature-card">
+          <div>
+            <div class="feature-card__icon feature-card__icon--url" aria-hidden="true">🔗</div>
+            <h3>URL Scanner</h3>
+            <p>Classify URLs as Safe, Suspicious, or Phishing using an integrated RandomForest model evaluating length, HTTPS, domain age, and keywords.</p>
+          </div>
+          <a class="feature-card__link" href="{{ url_for('url_scanner') }}">Scan Link &rarr;</a>
+        </article>
+
+        <article class="feature-card">
+          <div>
+            <div class="feature-card__icon feature-card__icon--qr" aria-hidden="true">📱</div>
+            <h3>QR Code Scanner</h3>
+            <p>Upload a QR code image to decode embedded URLs, parse payloads, and automatically pass them into our ML classification pipeline.</p>
+          </div>
+          <a class="feature-card__link" href="{{ url_for('qr_scanner') }}">Scan QR &rarr;</a>
+        </article>
+
+        <article class="feature-card">
+          <div>
+            <div class="feature-card__icon feature-card__icon--email" aria-hidden="true">📧</div>
+            <h3>Email Header Analyzer</h3>
+            <p>Inspects email files or headers to review SPF, DKIM, and DMARC alignments, trace hops, and highlight phishing indicators.</p>
+          </div>
+          <a class="feature-card__link" href="{{ url_for('email_analyzer') }}">Analyze Email &rarr;</a>
+        </article>
+
+        <article class="feature-card">
+          <div>
+            <div class="feature-card__icon feature-card__icon--malware" aria-hidden="true">🛡️</div>
+            <h3>Malware Scanner</h3>
+            <p>Validates file type integrity using magic-byte checks, traces embedded trails, and identifies hidden payloads or disguised extensions.</p>
+          </div>
+          <a class="feature-card__link" href="{{ url_for('upload') }}">Check Malware &rarr;</a>
+        </article>
+
+        <article class="feature-card">
+          <div>
+            <div class="feature-card__icon feature-card__icon--dash" aria-hidden="true">📊</div>
+            <h3>Threat Intelligence Dashboard</h3>
+            <p>Provides live analysis stats, threat categories, recent alerts, and real-time scanned URL metric charts powered by Chart.js.</p>
+          </div>
+          <a class="feature-card__link" href="{{ url_for('dashboard') }}">Open Dashboard &rarr;</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="pipeline">
+      <p class="section__tag">// workflow</p>
+      <h2 class="section__title">How It Works</h2>
+      <p class="section__subtitle">A structured investigation flow designed to isolate threat factors and produce review-ready outputs.</p>
+      
+      <div class="pipeline">
+        <div class="pipeline__row">
+          <div class="pipeline__step">
+            <span class="pipeline__step-circle">01</span>
+            <span class="pipeline__step-name">Upload</span>
+            <span class="pipeline__step-desc">Ingest files, raw email headers, scanned URLs, or QR codes.</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">&rarr;</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-circle">02</span>
+            <span class="pipeline__step-name">Analyze</span>
+            <span class="pipeline__step-desc">Extract EXIF tags, run ELA, or extract 6 ML URL features.</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">&rarr;</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-circle">03</span>
+            <span class="pipeline__step-name">Detect Threats</span>
+            <span class="pipeline__step-desc">Consult RandomForest models, deepfake neural nets, and registries.</span>
+          </div>
+          <span class="pipeline__arrow" aria-hidden="true">&rarr;</span>
+          <div class="pipeline__step">
+            <span class="pipeline__step-circle">04</span>
+            <span class="pipeline__step-name">Generate Report</span>
+            <span class="pipeline__step-desc">Produce automated case sheets and PDF case logs.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta">
+      <div class="cta__card">
+        <div class="terminal" aria-label="Example intelligence output">
+          <span class="g">$</span> <span class="m">forensics-tool --scan-url http://signin-paypal-verify.details.xyz</span><br>
+          <span class="p">→</span> Loading RandomForest ML classifier... <span class="g">✓</span> Loaded Successfully<br>
+          <span class="p">→</span> Evaluating features: length=42, dots=3, https=0, keywords=3, age=12d<br>
+          <span class="p">→</span> Querying local heuristics: risk score 75/100 (phishing signature matched)<br>
+          <span class="w">→ Verdict:</span> <span class="danger">Phishing (ML Confidence: 94.2%)</span> <span class="g">✓</span> Added to Threat Dashboard
+        </div>
+        <div class="cta__body">
+          <h2>Ready to Launch an Investigation?</h2>
+          <p>Choose an analysis module above to scan specimens and audit forensic parameters.</p>
+          <a class="btn btn--primary" href="{{ url_for('upload') }}">▶ Start File Scan</a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>DIGITAL FORENSICS TOOL | CYBERSECURITY &amp; THREAT INTELLIGENCE PLATFORM | ACADEMIC PROJECT</p>
+    </footer>
+  </div>
+</body>
+</html>

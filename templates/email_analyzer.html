@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Email Header Analyzer{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">Email header analyzer</h1>
+    <p class="hint">
+      Paste the full raw email headers (From, Received, Authentication-Results, Return-Path, etc.).
+      The tool extracts routing and authentication data and flags common phishing indicators.
+    </p>
+  </div>
+
+  <form action="{{ url_for('email_analyzer') }}" method="post" class="email-header-form">
+    <label for="headers" class="url-scan-label">Raw email headers</label>
+    <textarea
+      id="headers"
+      name="headers"
+      class="email-header-textarea"
+      rows="14"
+      placeholder="Return-Path: &lt;sender@example.com&gt;&#10;Received: from mail.example.com ...&#10;Authentication-Results: ..."
+      required
+      spellcheck="false"
+    >{{ submitted_headers or '' }}</textarea>
+    <p class="url-scan-help">
+      Tip: In Gmail, open the message → ⋮ → Show original. Copy everything above the first blank line.
+    </p>
+
+    <div class="upload-actions">
+      <button type="submit" class="btn btn-primary">Analyze headers</button>
+    </div>
+  </form>
+{% endblock %}

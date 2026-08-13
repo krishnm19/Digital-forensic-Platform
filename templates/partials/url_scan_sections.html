@@ -1,0 +1,127 @@
+{# Shared URL scan report body (used by URL Scanner and QR Scanner). #}
+<section class="result-section" aria-labelledby="sec-verdict">
+  <h2 id="sec-verdict" class="section-heading">Heuristic risk summary</h2>
+
+  <p class="url-scan-verdict">
+    <span class="tamper-badge tamper-badge--{% if report.verdict_key == 'safe' %}normal{% elif report.verdict_key == 'suspicious' %}suspicious{% else %}high{% endif %}">{{ report.verdict }}</span>
+  </p>
+
+  <div class="tamper-combined">
+    <p class="tamper-combined-label">Risk score</p>
+    <div class="tamper-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ report.risk_score }}">
+      <div class="tamper-progress-fill" style="width: {{ report.risk_score }}%"></div>
+    </div>
+    <p class="tamper-combined-value">{{ report.risk_score }} / 100</p>
+  </div>
+
+  <p class="section-intro section-intro--tight">
+    Host: <strong>{{ report.host or '—' }}</strong>
+    {% if report.domain %} · Domain: <strong>{{ report.domain }}</strong>{% endif %}.
+    Higher scores mean more warning signs; this is heuristic only—not proof of malicious intent.
+  </p>
+</section>
+
+<section class="result-section" aria-labelledby="sec-ai-detection" style="border-left-color: #8b5cf6;">
+  <h2 id="sec-ai-detection" class="section-heading">AI-Based Phishing Detection</h2>
+  
+  <p class="url-scan-verdict">
+    <span class="tamper-badge tamper-badge--{% if report.ai_verdict_key == 'safe' %}normal{% elif report.ai_verdict_key == 'suspicious' %}suspicious{% else %}high{% endif %}">
+      AI Classification: {{ report.ai_verdict }}
+    </span>
+  </p>
+
+  <div class="tamper-combined">
+    <p class="tamper-combined-label">Model Confidence</p>
+    <div class="tamper-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ report.ai_confidence }}">
+      <div class="tamper-progress-fill" style="width: {{ report.ai_confidence }}%; background: linear-gradient(90deg, #8b5cf6 0%, #a78bfa 100%);"></div>
+    </div>
+    <p class="tamper-combined-value">{{ "%.1f"|format(report.ai_confidence) }}%</p>
+  </div>
+
+  <p class="section-intro section-intro--tight">
+    Analyzed with a trained <strong>RandomForestClassifier</strong> evaluating URL length, dot count, HTTPS presence, keywords, special characters, and domain age.
+  </p>
+</section>
+
+<section class="result-section" aria-labelledby="sec-domain-intel">
+  <h2 id="sec-domain-intel" class="section-heading">Domain intelligence</h2>
+  <p class="section-intro section-intro--tight">
+    WHOIS registration data for the domain extracted from the URL.
+  </p>
+
+  {% if report.domain_intel %}
+    {% set intel = report.domain_intel %}
+    {% if intel.warning %}
+      <p class="panel-error domain-intel-warning" role="alert">
+        {% if not intel.lookup_ok %}
+          WHOIS data unavailable
+        {% else %}
+          {{ intel.warning }}
+        {% endif %}
+      </p>
+    {% endif %}
+
+    <dl class="panel-dl domain-intel-dl">
+      <dt>Domain</dt>
+      <dd class="mono">{{ intel.domain }}</dd>
+
+      <dt>Registration date</dt>
+      <dd>{{ intel.registration_date or '—' }}</dd>
+
+      <dt>Expiry date</dt>
+      <dd>{{ intel.expiry_date or '—' }}</dd>
+
+      <dt>Registrar</dt>
+      <dd>{{ intel.registrar or '—' }}</dd>
+
+      <dt>Country</dt>
+      <dd>{{ intel.country or '—' }}</dd>
+
+      <dt>Domain age</dt>
+      <dd>
+        {% if intel.age_days is not none %}
+          {{ intel.age_days }} day(s)
+          {% if intel.is_very_new %}
+            <span class="domain-intel-flag">· Very new (&lt; 30 days)</span>
+          {% endif %}
+        {% else %}
+          —
+        {% endif %}
+      </dd>
+
+      <dt>WHOIS status</dt>
+      <dd>
+        {% if not intel.lookup_ok %}
+          <span class="domain-intel-flag">Unavailable</span>
+        {% elif intel.hidden_or_unavailable %}
+          <span class="domain-intel-flag">Hidden or incomplete</span>
+        {% else %}
+          <span class="domain-intel-ok">Visible</span>
+        {% endif %}
+      </dd>
+    </dl>
+  {% elif report.domain %}
+    <p class="panel-error" role="alert">WHOIS data unavailable</p>
+  {% else %}
+    <p class="section-empty">No domain available for WHOIS (host is an IP or invalid).</p>
+  {% endif %}
+</section>
+
+<section class="result-section" aria-labelledby="sec-checks">
+  <h2 id="sec-checks" class="section-heading">Detailed checks</h2>
+
+  <ul class="url-check-list">
+    {% for check in report.checks %}
+      <li class="url-check-item url-check-item--{{ check.status }}">
+        <div class="url-check-head">
+          <span class="url-check-status" aria-label="{{ check.status }}">{{ check.status }}</span>
+          <h3 class="url-check-title">{{ check.title }}</h3>
+          {% if check.risk_points > 0 %}
+            <span class="url-check-points">+{{ check.risk_points }} risk</span>
+          {% endif %}
+        </div>
+        <p class="url-check-detail">{{ check.detail }}</p>
+      </li>
+    {% endfor %}
+  </ul>
+</section>

@@ -1,0 +1,30 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Uploads and temporary files
+uploads/*
+!uploads/.gitkeep
+uploads/batch_data/*
+uploads/batch_uploads/*
+uploads/compare/*
+uploads/qr/*
+
+# Generated forensic artifacts
+forensic_scans.db
+reports/
+static/ela/*
+static/tamper/*
+models/*.pkl
+
+# Environment files
+.env

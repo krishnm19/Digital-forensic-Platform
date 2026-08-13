@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Upload file{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">Upload a file or image</h1>
+    <p class="hint">Any file type is accepted (max 80 MB per upload).</p>
+  </div>
+
+  <form
+    action="{{ url_for('upload') }}"
+    method="post"
+    enctype="multipart/form-data"
+    class="upload-form"
+  >
+    <div class="upload-box">
+      <label for="file" class="upload-box-label">
+        <span class="upload-box-icon" aria-hidden="true"></span>
+        <span class="upload-box-title">Drop file here or click to browse</span>
+        <span class="upload-box-sub">Any file type — max 80 MB</span>
+        <input
+          type="file"
+          id="file"
+          name="file"
+          class="upload-input"
+          required
+        >
+      </label>
+    </div>
+
+    <div class="upload-actions">
+      <button type="submit" class="btn btn-primary">Upload</button>
+    </div>
+  </form>
+{% endblock %}
