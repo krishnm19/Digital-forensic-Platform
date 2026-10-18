@@ -11,13 +11,22 @@
 </head>
 <body>
   <header class="navbar">
-    <div class="container navbar-inner">
-      <a href="{{ url_for('index') }}" class="navbar-brand">Digital Forensics</a>
+    <div class="navbar-container navbar-inner">
+      <a href="{{ url_for('index') }}" class="navbar-brand">
+        <svg class="navbar-brand-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span>Cyber Forensics Suite</span>
+      </a>
       <nav class="navbar-nav" aria-label="Main navigation">
-        <a href="{{ url_for('index') }}" class="navbar-link">Home</a>
-        <a href="{{ url_for('upload') }}" class="navbar-link">Upload</a>
-        <a href="{{ url_for('compare') }}" class="navbar-link">Compare</a>
-        <a href="{{ url_for('batch') }}" class="navbar-link">Batch</a>
+        <a href="{{ url_for('index') }}" class="navbar-link {% if request.endpoint == 'index' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('dashboard') }}" class="navbar-link {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('upload') }}" class="navbar-link {% if request.endpoint == 'upload' or request.endpoint == 'upload_result' %}active{% endif %}">Upload</a>
+        <a href="{{ url_for('url_scanner') }}" class="navbar-link {% if request.endpoint == 'url_scanner' %}active{% endif %}">URL Scan</a>
+        <a href="{{ url_for('qr_scanner') }}" class="navbar-link {% if request.endpoint == 'qr_scanner' %}active{% endif %}">QR Scan</a>
+        <a href="{{ url_for('email_analyzer') }}" class="navbar-link {% if request.endpoint == 'email_analyzer' %}active{% endif %}">Email Analysis</a>
+        <a href="{{ url_for('compare') }}" class="navbar-link {% if request.endpoint == 'compare' %}active{% endif %}">Compare</a>
+        <a href="{{ url_for('batch') }}" class="navbar-link {% if request.endpoint == 'batch' or request.endpoint == 'batch_results' %}active{% endif %}">Batch Analysis</a>
       </nav>
     </div>
   </header>

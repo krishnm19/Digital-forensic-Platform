@@ -4,6 +4,7 @@ import secrets
 from io import BytesIO
 from pathlib import Path
 
+
 from flask import (
     Flask,
     abort,
@@ -30,15 +31,20 @@ from batch_analysis import analyze_batch_file
 from batch_report import build_batch_pdf_bytes
 from image_compare import run_comparison
 from deepfake_ai import analyze_image_deepfake
+from url_scanner import scan_url
+from qr_scanner import analyze_qr_image
+from email_header_analyzer import analyze_email_headers
+from database import init_db, log_url_scan, log_file_scan, get_dashboard_stats, get_db_connection
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_FOLDER = BASE_DIR / "uploads"
 COMPARE_UPLOAD_FOLDER = UPLOAD_FOLDER / "compare"
 BATCH_UPLOAD_FOLDER = UPLOAD_FOLDER / "batch_uploads"
 BATCH_DATA_FOLDER = UPLOAD_FOLDER / "batch_data"
+QR_UPLOAD_FOLDER = UPLOAD_FOLDER / "qr"
 STATIC_FOLDER = BASE_DIR / "static"
-# Only these extensions (lowercase) are accepted
-ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
+# Image-only features (ELA, deepfake, compare) still use these extensions.
+IMAGE_EXTENSIONS = {"jpg", "jpeg", "png"}
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY", "dev-change-in-production")
@@ -50,27 +56,56 @@ UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 COMPARE_UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 BATCH_UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 BATCH_DATA_FOLDER.mkdir(parents=True, exist_ok=True)
+QR_UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 (STATIC_FOLDER / "compare").mkdir(parents=True, exist_ok=True)
 
+# Initialise the database at import time so the schema exists whether Flask is
+# started via `python app.py` (dev) or imported by a WSGI server (Vercel, gunicorn).
+try:
+    init_db()
+except Exception as _db_init_err:
+    import logging
+    logging.getLogger(__name__).warning("DB init failed at startup: %s", _db_init_err)
 
 def allowed_file(filename: str) -> bool:
     if "." not in filename:
         return False
     ext = filename.rsplit(".", 1)[1].lower()
-    return ext in ALLOWED_EXTENSIONS
+    return ext in IMAGE_EXTENSIONS
+
+
+def is_image_filename(filename: str) -> bool:
+    """True when filename extension maps to supported image analysis formats."""
+    if "." not in filename:
+        return False
+    ext = filename.rsplit(".", 1)[1].lower()
+    return ext in IMAGE_EXTENSIONS
 
 
 def resolve_uploaded_file(filename: str) -> str | None:
     """
-    If filename refers to a real file in uploads/ with an allowed extension,
-    return the safe name we use on disk. Otherwise return None.
+    If filename refers to a real file in uploads/, return the safe filename.
+    Supports both images and non-image files.
     """
     if not filename:
         return None
     safe_name = secure_filename(filename)
-    if not allowed_file(safe_name):
+    if not safe_name:
         return None
     path = UPLOAD_FOLDER / safe_name
+    if not path.is_file():
+        return None
+    return safe_name
+
+
+def resolve_qr_file(filename: str) -> str | None:
+    """Validate a file under uploads/qr/ (image extension, exists)."""
+    if not filename:
+        return None
+    safe_name = secure_filename(filename)
+    if not is_image_filename(safe_name):
+        return None
+    path = QR_UPLOAD_FOLDER / safe_name
     if not path.is_file():
         return None
     return safe_name
@@ -81,7 +116,7 @@ def resolve_compare_file(filename: str) -> str | None:
     if not filename:
         return None
     safe_name = secure_filename(filename)
-    if not allowed_file(safe_name):
+    if not is_image_filename(safe_name):
         return None
     path = COMPARE_UPLOAD_FOLDER / safe_name
     if not path.is_file():
@@ -105,6 +140,93 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/url-scanner", methods=["GET", "POST"])
+def url_scanner():
+    """Analyze a pasted URL for common phishing-style indicators."""
+    if request.method == "POST":
+        raw = (request.form.get("url") or "").strip()
+        if not raw:
+            flash("Please enter a URL to scan.", "error")
+            return redirect(url_for("url_scanner"))
+
+        report = scan_url(raw)
+        if report is None:
+            flash("Could not parse that URL. Check the format and try again.", "error")
+            return render_template("url_scanner.html", submitted_url=raw)
+
+        # Log URL scan to database
+        log_url_scan(report.url, report.verdict_key, report.risk_score)
+
+        return render_template("url_scanner_result.html", report=report)
+
+    return render_template("url_scanner.html")
+
+
+@app.route("/qr-scanner", methods=["GET", "POST"])
+def qr_scanner():
+    """Upload a QR image, decode URL, and run URL Scanner on the extracted link."""
+    if request.method == "POST":
+        file = request.files.get("qr_image")
+        if not file or not file.filename or not file.filename.strip():
+            flash("Please choose a QR code image (JPG or PNG).", "error")
+            return redirect(url_for("qr_scanner"))
+
+        if not is_image_filename(file.filename):
+            flash("Only JPG, JPEG, and PNG images are allowed.", "error")
+            return redirect(url_for("qr_scanner"))
+
+        token = secrets.token_hex(8)
+        ext = file.filename.rsplit(".", 1)[1].lower()
+        disk_name = secure_filename(f"{token}_qr.{ext}")
+        if not disk_name:
+            flash("Invalid file name. Please rename your image and try again.", "error")
+            return redirect(url_for("qr_scanner"))
+
+        save_path = QR_UPLOAD_FOLDER / disk_name
+        file.save(save_path)
+
+        outcome = analyze_qr_image(save_path, disk_name)
+        if not outcome.decode.ok and not outcome.decode.extracted_url:
+            flash(outcome.decode.error or "Could not decode QR code.", "error")
+            return render_template("qr_scanner_result.html", outcome=outcome)
+
+        # Log URL scan if a URL was successfully extracted and scanned
+        if outcome.url_report:
+            log_url_scan(outcome.url_report.url, outcome.url_report.verdict_key, outcome.url_report.risk_score)
+
+        return render_template("qr_scanner_result.html", outcome=outcome)
+
+    return render_template("qr_scanner.html")
+
+
+@app.route("/qr/uploads/<filename>")
+def qr_uploads(filename):
+    """Serve uploaded QR images for preview on the results page."""
+    safe_name = resolve_qr_file(filename)
+    if safe_name is None:
+        abort(404)
+    return send_from_directory(str(QR_UPLOAD_FOLDER), safe_name)
+
+
+@app.route("/email-analyzer", methods=["GET", "POST"])
+def email_analyzer():
+    """Parse raw email headers and assess phishing / authentication risk."""
+    if request.method == "POST":
+        raw = (request.form.get("headers") or "").strip()
+        if not raw:
+            flash("Please paste email headers to analyze.", "error")
+            return redirect(url_for("email_analyzer"))
+
+        report = analyze_email_headers(raw)
+        if report is None:
+            flash("No header content to analyze.", "error")
+            return render_template("email_analyzer.html", submitted_headers=raw)
+
+        return render_template("email_analyzer_result.html", report=report)
+
+    return render_template("email_analyzer.html")
+
+
 @app.route("/upload", methods=["GET", "POST"])
 def upload():
     if request.method == "POST":
@@ -115,19 +237,12 @@ def upload():
         file = request.files["file"]
 
         if file.filename is None or file.filename.strip() == "":
-            flash("No file selected. Choose a JPG or PNG image first.", "error")
-            return redirect(url_for("upload"))
-
-        if not allowed_file(file.filename):
-            flash(
-                "Wrong file type. Only JPG, JPEG, and PNG images are allowed.",
-                "error",
-            )
+            flash("No file selected. Please choose a file first.", "error")
             return redirect(url_for("upload"))
 
         safe_name = secure_filename(file.filename)
         if not safe_name:
-            flash("Invalid file name. Please rename your image and try again.", "error")
+            flash("Invalid file name. Please rename your file and try again.", "error")
             return redirect(url_for("upload"))
 
         save_path = UPLOAD_FOLDER / safe_name
@@ -151,7 +266,7 @@ def compare():
             flash("Please choose both images (JPG or PNG).", "error")
             return redirect(url_for("compare"))
 
-        if not allowed_file(f1.filename) or not allowed_file(f2.filename):
+        if not is_image_filename(f1.filename) or not is_image_filename(f2.filename):
             flash("Only JPG, JPEG, and PNG images are allowed.", "error")
             return redirect(url_for("compare"))
 
@@ -198,36 +313,27 @@ def batch():
         uploaded = request.files.getlist("files")
         valid_items = [f for f in uploaded if f and f.filename and f.filename.strip()]
         if not valid_items:
-            flash("Please choose at least one JPG or PNG image.", "error")
+            flash("Please choose at least one file.", "error")
             return redirect(url_for("batch"))
 
         token = secrets.token_hex(16)
         rows: list[dict] = []
 
         for idx, f in enumerate(valid_items):
-            if not allowed_file(f.filename):
-                safe_disp = secure_filename(f.filename) or f"file_{idx + 1}"
-                rows.append(
-                    {
-                        "filename": safe_disp,
-                        "md5": "",
-                        "file_type_valid": False,
-                        "ela_score": None,
-                        "hidden_data_yes": False,
-                        "verdict": "Skipped (not JPG/PNG)",
-                        "row_class": "invalid",
-                        "metadata_note": "—",
-                    }
-                )
-                continue
-
             orig_safe = secure_filename(f.filename)
             if not orig_safe:
-                orig_safe = f"image_{idx + 1}.png"
+                orig_safe = f"file_{idx + 1}.bin"
             disk_name = secure_filename(f"{token}_{idx}_{orig_safe}")
             save_path = BATCH_UPLOAD_FOLDER / disk_name
             f.save(save_path)
-            rows.append(analyze_batch_file(save_path, orig_safe))
+            res = analyze_batch_file(save_path, orig_safe)
+            rows.append(res)
+            
+            # Log batch file scan to database
+            ela_score_val = int(res["ela_score"]) if res["ela_score"] is not None else 0
+            malware_val = 0 if res["file_type_valid"] else 1
+            verdict_val = res["row_class"]
+            log_file_scan(orig_safe, verdict_val, ela_score_val, malware_val)
 
         if not rows:
             flash("No files could be processed.", "error")
@@ -295,6 +401,8 @@ def api_ai_deepfake(filename):
     safe_name = resolve_uploaded_file(filename)
     if safe_name is None:
         return jsonify({"ok": False, "error": "File not found."}), 404
+    if not is_image_filename(safe_name):
+        return jsonify({"ok": False, "error": "AI deepfake analysis is available only for JPG/PNG images."}), 400
     path = UPLOAD_FOLDER / safe_name
     try:
         result = analyze_image_deepfake(path)
@@ -309,16 +417,24 @@ def upload_result(filename):
     if safe_name is None:
         abort(404)
     file_path = UPLOAD_FOLDER / safe_name
-    ela_rel = ela_static_relative_path(safe_name)
-    ela_path = STATIC_FOLDER / ela_rel
-    ela_url = (
-        url_for("static", filename=ela_rel) if generate_ela_png(file_path, ela_path) else None
-    )
+    is_image = is_image_filename(safe_name)
+    ela_url = None
+    advanced_tamper = None
+    pillow_analysis = None
+    pillow_error = None
 
-    # Histogram + regional noise + Canny edges (saved under static/tamper/)
-    advanced_tamper = run_advanced_tampering_analysis(file_path, STATIC_FOLDER, safe_name)
+    if is_image:
+        ela_rel = ela_static_relative_path(safe_name)
+        ela_path = STATIC_FOLDER / ela_rel
+        ela_url = (
+            url_for("static", filename=ela_rel) if generate_ela_png(file_path, ela_path) else None
+        )
+        # Histogram + regional noise + Canny edges (saved under static/tamper/)
+        advanced_tamper = run_advanced_tampering_analysis(file_path, STATIC_FOLDER, safe_name)
+        pillow_analysis, pillow_error = analyze_image_file(file_path)
+    else:
+        pillow_error = "Image-only checks were skipped because this upload is not JPG/JPEG/PNG."
 
-    pillow_analysis, pillow_error = analyze_image_file(file_path)
     # raw_tags = ExifTool JSON object for intelligence checks (same run as rows)
     metadata_rows, metadata_error, raw_tags = extract_metadata(file_path)
     is_jpeg = safe_name.lower().endswith((".jpg", ".jpeg"))
@@ -333,9 +449,37 @@ def upload_result(filename):
         pillow_error=pillow_error,
         appended_data=appended_data,
     )
+
+    # Compute ELA score if image and verify magic bytes to log
+    from ela import compute_ela_score
+    from batch_analysis import verify_image_magic_bytes
+
+    ela_score = 0
+    magic_ok = True
+    if is_image:
+        magic_ok = verify_image_magic_bytes(file_path)
+        computed = compute_ela_score(file_path)
+        if computed is not None:
+            ela_score = int(computed)
+    else:
+        if forensic.conclusion == "Possibly Tampered":
+            ela_score = 70
+
+    malware_detected = 0 if magic_ok else 1
+    
+    if not magic_ok:
+        verdict_key = 'invalid'
+    elif ela_score > 60 or forensic.conclusion == "Possibly Tampered":
+        verdict_key = 'tampered'
+    else:
+        verdict_key = 'authentic'
+
+    log_file_scan(safe_name, verdict_key, ela_score, malware_detected)
+
     return render_template(
         "result.html",
         filename=safe_name,
+        is_image=is_image,
         ela_url=ela_url,
         advanced_tamper=advanced_tamper,
         appended_data=appended_data,
@@ -356,6 +500,87 @@ def uploaded_image(filename):
     return send_from_directory(app.config["UPLOAD_FOLDER"], safe_name)
 
 
+@app.route("/download-report/<report_id>")
+def download_report(report_id):
+    """
+    Generate and serve a dynamic PDF forensic report using ReportLab.
+    Saves generated reports temporarily under the reports/ folder.
+    """
+    safe_name = resolve_uploaded_file(report_id)
+    file_path = None
+    
+    if safe_name is not None:
+        file_path = UPLOAD_FOLDER / safe_name
+    else:
+        # Try serving from QR upload directory
+        safe_name = resolve_qr_file(report_id)
+        if safe_name is not None:
+            file_path = QR_UPLOAD_FOLDER / safe_name
+
+    # Try matching database ID if not found by direct filename
+    if file_path is None:
+        try:
+            db_id = int(report_id)
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT type, target FROM scans WHERE id = ?", (db_id,))
+            row = cursor.fetchone()
+            conn.close()
+            if row:
+                scan_type = row["type"]
+                target = row["target"]
+                if scan_type == 'file':
+                    safe_name = resolve_uploaded_file(target)
+                    if safe_name is not None:
+                        file_path = UPLOAD_FOLDER / safe_name
+                    else:
+                        safe_name = resolve_qr_file(target)
+                        if safe_name is not None:
+                            file_path = QR_UPLOAD_FOLDER / safe_name
+        except (ValueError, TypeError):
+            pass
+
+    if file_path is None or not file_path.is_file():
+        flash("Forensic file not found or report could not be generated.", "error")
+        return redirect(url_for("upload"))
+
+    try:
+        from report_generator import generate_forensic_pdf
+        
+        # Ensure temporary reports/ folder exists
+        reports_dir = BASE_DIR / "reports"
+        reports_dir.mkdir(exist_ok=True)
+        
+        # Determine clean stem filename (e.g., stripping existing extension to avoid double extensions like .jpg.pdf)
+        clean_stem = Path(safe_name).stem
+        report_file_name = f"forensic_report_{clean_stem}.pdf"
+        report_path = reports_dir / report_file_name
+        
+        # Generate the PDF bytes dynamically using ReportLab
+        pdf_bytes = generate_forensic_pdf(file_path, safe_name)
+        
+        # Save to temporary folder in a binary-safe format
+        report_path.write_bytes(pdf_bytes)
+        
+        # Determine whether we view in tab or download
+        action = request.args.get("action", "view")
+        is_download = (action == "download")
+        
+        # Stream response safely back to browser as proper PDF
+        return send_file(
+            path_or_file=str(report_path),
+            mimetype="application/pdf",
+            as_attachment=is_download,
+            download_name=f"Forensic_Report_{clean_stem}.pdf"
+        )
+    except Exception as e:
+        flash(f"Failed to generate forensic report: {str(e)}", "error")
+        # Attempt to redirect to result view as fallback
+        if safe_name:
+            return redirect(url_for("upload_result", filename=safe_name))
+        return redirect(url_for("upload"))
+
+
 @app.errorhandler(RequestEntityTooLarge)
 def file_too_large(_error):
     flash(
@@ -367,8 +592,21 @@ def file_too_large(_error):
         return redirect(url_for("compare"))
     if "/batch" in ref:
         return redirect(url_for("batch"))
+    if "/qr-scanner" in ref:
+        return redirect(url_for("qr_scanner"))
+    if "/url-scanner" in ref:
+        return redirect(url_for("url_scanner"))
     return redirect(url_for("upload"))
 
 
+@app.route("/dashboard")
+def dashboard():
+    """Render the Threat Intelligence Dashboard."""
+    stats = get_dashboard_stats()
+    return render_template("dashboard.html", stats=stats)
+
+
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    init_db()
+    app.run(debug=True, use_reloader=False)

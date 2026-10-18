@@ -11,7 +11,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None  # type: ignore
 import numpy as np
 
 # Headless plotting (no GUI needed on server)
@@ -299,7 +302,17 @@ def run_advanced_tampering_analysis(
     Run all three analyses, save images under static/tamper/, return scores + paths.
 
     static_root is the Flask static folder (e.g. app/static).
+    Returns error results if OpenCV is unavailable.
     """
+    if cv2 is None:
+        err = "Advanced tampering analysis unavailable: OpenCV not installed."
+        return AdvancedTamperingReport(
+            MethodResult("histogram", 0.0, err, "normal", None, "", err),
+            MethodResult("noise", 0.0, err, "normal", None, "", err),
+            MethodResult("edges", 0.0, err, "normal", None, "", err),
+            0.0,
+            0,
+        )
     base = _safe_static_base(safe_upload_name)
     tamper_dir = static_root / "tamper"
     hist_path = tamper_dir / f"{base}_hist.png"

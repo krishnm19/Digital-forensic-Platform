@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Threat Intelligence Dashboard - Digital Forensics{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Threat Intelligence Dashboard</h1>
+  <p class="lead">Overview of recent scan activities, threats detected, and system alerts.</p>
+</div>
+
+<!-- Key Stats -->
+<div class="dashboard-grid">
+  <div class="stat-card info">
+    <div class="stat-title">Suspicious URLs Scanned</div>
+    <div class="stat-value">{{ stats.suspicious_urls if stats else 0 }}</div>
+  </div>
+  <div class="stat-card danger">
+    <div class="stat-title">Malware Detections</div>
+    <div class="stat-value">{{ stats.malware_detections if stats else 0 }}</div>
+  </div>
+  <div class="stat-card warning">
+    <div class="stat-title">High-Risk Files</div>
+    <div class="stat-value">{{ stats.high_risk_files if stats else 0 }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-title">Recent Analysis Activity</div>
+    <div class="stat-value">{{ stats.recent_activity if stats else 0 }}</div>
+  </div>
+</div>
+
+<div class="dashboard-sections">
+  <!-- Left Column: Charts -->
+  <div>
+    <div class="dash-panel">
+      <h2 class="dash-panel-title">Detection Statistics (Last 30 Days)</h2>
+      <div class="chart-container">
+        <canvas id="detectionChart"></canvas>
+      </div>
+    </div>
+    <div class="dash-panel">
+      <h2 class="dash-panel-title">Threat Categories</h2>
+      <div class="chart-container">
+        <canvas id="categoryChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Recent Alerts -->
+  <div>
+    <div class="dash-panel">
+      <h2 class="dash-panel-title">Recent Alerts</h2>
+      <ul class="alert-list">
+        <li class="alert-item">
+          <div class="alert-icon" style="color: #ef4444;">🔴</div>
+          <div class="alert-content">
+            <h3 class="alert-msg">Malware signature matched</h3>
+            <p class="alert-meta">File: invoice_urgent.pdf.exe • 10 mins ago</p>
+          </div>
+        </li>
+        <li class="alert-item">
+          <div class="alert-icon" style="color: #eab308;">🟠</div>
+          <div class="alert-content">
+            <h3 class="alert-msg">Phishing URL detected</h3>
+            <p class="alert-meta">Source: Email Scanner • 45 mins ago</p>
+          </div>
+        </li>
+        <li class="alert-item">
+          <div class="alert-icon" style="color: #3b82f6;">🔵</div>
+          <div class="alert-content">
+            <h3 class="alert-msg">Hidden data extracted</h3>
+            <p class="alert-meta">File: image_0912.jpg • 2 hours ago</p>
+          </div>
+        </li>
+        <li class="alert-item">
+          <div class="alert-icon" style="color: #ef4444;">🔴</div>
+          <div class="alert-content">
+            <h3 class="alert-msg">Deepfake probability high</h3>
+            <p class="alert-meta">File: profile_pic.png • 5 hours ago</p>
+          </div>
+        </li>
+        <li class="alert-item">
+          <div class="alert-icon" style="color: #eab308;">🟠</div>
+          <div class="alert-content">
+            <h3 class="alert-msg">Suspicious EXIF modification</h3>
+            <p class="alert-meta">File: evidence_A.jpg • 1 day ago</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Detection Statistics Chart (Line)
+    const ctxDetection = document.getElementById('detectionChart').getContext('2d');
+    new Chart(ctxDetection, {
+      type: 'line',
+      data: {
+        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+        datasets: [{
+          label: 'Total Scans',
+          data: [120, 190, 150, 220],
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+          tension: 0.3,
+          fill: true
+        }, {
+          label: 'Threats Detected',
+          data: [12, 25, 18, 30],
+          borderColor: '#ef4444',
+          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+          tension: 0.3,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom' }
+        },
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+
+    // Threat Categories Chart (Doughnut)
+    const ctxCategory = document.getElementById('categoryChart').getContext('2d');
+    new Chart(ctxCategory, {
+      type: 'doughnut',
+      data: {
+        labels: ['Phishing URLs', 'Malware', 'Deepfakes', 'Tampered Metadata'],
+        datasets: [{
+          data: [45, 25, 15, 15],
+          backgroundColor: [
+            '#f59e0b', // amber
+            '#ef4444', // red
+            '#8b5cf6', // purple
+            '#3b82f6'  // blue
+          ],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right' }
+        },
+        cutout: '70%'
+      }
+    });
+  });
+</script>
+{% endblock %}

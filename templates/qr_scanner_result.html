@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}QR scan result{% endblock %}
+{% block content %}
+<article class="result-page url-scan-result qr-scan-result">
+  <header class="page-header">
+    <h1 class="page-title">QR scan report</h1>
+    <p class="page-meta">Uploaded image: <strong>{{ outcome.image_filename }}</strong></p>
+  </header>
+
+  <section class="result-section" aria-labelledby="sec-qr-decode">
+    <h2 id="sec-qr-decode" class="section-heading">QR decode</h2>
+
+    <figure class="section-figure qr-preview-figure">
+      <img
+        src="{{ url_for('qr_uploads', filename=outcome.image_filename) }}"
+        alt="Uploaded QR code"
+        class="preview-image qr-preview-image"
+      >
+      <figcaption class="figure-caption">Uploaded QR image</figcaption>
+    </figure>
+
+    {% if outcome.decode.error and not outcome.decode.extracted_url %}
+      <p class="panel-error" role="alert">{{ outcome.decode.error }}</p>
+    {% endif %}
+
+    {% if outcome.decode.payload %}
+      <h3 class="subsection-heading">Raw QR payload</h3>
+      <p class="qr-payload mono">{{ outcome.decode.payload }}</p>
+    {% endif %}
+
+    <h3 class="subsection-heading">Extracted URL</h3>
+    {% if outcome.decode.extracted_url %}
+      <p class="url-scan-analyzed mono">{{ outcome.decode.extracted_url }}</p>
+      {% if outcome.decode.error %}
+        <p class="panel-error">{{ outcome.decode.error }}</p>
+      {% endif %}
+    {% else %}
+      <p class="section-empty">No URL could be extracted from this QR code.</p>
+    {% endif %}
+  </section>
+
+  {% if outcome.url_scan_error %}
+    <p class="panel-error" role="alert">{{ outcome.url_scan_error }}</p>
+  {% endif %}
+
+  {% if outcome.url_report %}
+    {% set report = outcome.url_report %}
+    <section class="result-section" aria-labelledby="sec-url-analysis">
+      <h2 id="sec-url-analysis" class="section-heading">URL risk analysis</h2>
+      <p class="section-intro section-intro--tight">
+        Automatic scan of the extracted link (same engine as
+        <a href="{{ url_for('url_scanner') }}">URL Scanner</a>).
+      </p>
+    </section>
+
+    {% include "partials/url_scan_sections.html" %}
+  {% endif %}
+
+  <p class="page-footer-link">
+    <a href="{{ url_for('qr_scanner') }}">Scan another QR code</a>
+  </p>
+</article>
+{% endblock %}

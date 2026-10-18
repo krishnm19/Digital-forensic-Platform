@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}QR Scanner{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">QR code scanner</h1>
+    <p class="hint">
+      Upload a photo or screenshot of a QR code. The tool decodes it, extracts any hidden URL,
+      and runs the full URL Scanner analysis automatically.
+    </p>
+  </div>
+
+  <form
+    action="{{ url_for('qr_scanner') }}"
+    method="post"
+    enctype="multipart/form-data"
+    class="upload-form"
+  >
+    <div class="upload-box">
+      <label for="qr_image" class="upload-box-label">
+        <span class="upload-box-icon" aria-hidden="true"></span>
+        <span class="upload-box-title">Drop QR image here or click to browse</span>
+        <span class="upload-box-sub">JPG, JPEG, PNG — max 80 MB</span>
+        <input
+          type="file"
+          id="qr_image"
+          name="qr_image"
+          class="upload-input"
+          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+          required
+        >
+      </label>
+    </div>
+
+    <div class="upload-actions">
+      <button type="submit" class="btn btn-primary">Scan QR code</button>
+    </div>
+  </form>
+{% endblock %}

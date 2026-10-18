@@ -1,8 +1,23 @@
 flask>=3.0.0
 pillow>=10.0.0
 numpy>=1.26.0
-opencv-python>=4.8.0
+# opencv-python-headless: same API as opencv-python but no libGL/display dependency.
+# Required for headless Linux environments (Vercel serverless, Docker, CI).
+# Do NOT mix with opencv-python in the same environment.
+opencv-python-headless>=4.8.0
 matplotlib>=3.8.0
 fpdf2>=2.7.0
-torch>=2.0.0
-torchvision>=0.15.0
+# CPU-only torch/torchvision for Vercel Linux runtime.
+# IMPORTANT: --extra-index-url alone with torch>=2.0.0 is NOT sufficient.
+# PyPI has torch 2.x (CUDA, no +cpu suffix) which sorts HIGHER than 2.x+cpu,
+# so pip picks the CUDA wheel (~2-3 GB) from PyPI.
+# Solution: pin the exact +cpu version string - pip then looks for exactly
+# this version on the extra index and cannot substitute the PyPI CUDA wheel.
+# To update: choose a version from https://download.pytorch.org/whl/cpu/torch/
+# that has linux_x86_64 + cp39/cp312 builds.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+python-whois>=0.9.0
+scikit-learn>=1.3.0
+reportlab>=4.0.0

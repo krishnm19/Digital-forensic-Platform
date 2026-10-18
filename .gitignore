@@ -15,5 +15,41 @@ venv.bak/
 uploads/*
 !uploads/.gitkeep
 
+# Upload subdirectories (runtime created)
+uploads/batch_data/
+uploads/batch_uploads/
+uploads/compare/
+uploads/qr/
+
 # Env files
 .env
+
+# Database (runtime — resets on serverless cold-start anyway)
+*.db
+forensic_scans.db
+
+# Application logs
+*.log
+app.log
+
+# Generated PDF reports (produced on demand from uploads/)
+reports/*.pdf
+
+# Runtime-generated forensic analysis images
+# These are created by ela.py and advanced_tampering.py at upload time.
+# They reference user-uploaded files and must not be committed.
+static/ela/*.png
+static/tamper/*.png
+static/compare/*.png
+# Keep the placeholder files so the directories exist in a fresh clone
+!static/ela/.gitkeep
+!static/tamper/.gitkeep
+!static/compare/.gitkeep
+
+# ExifTool binary (10.66 MB — too large for Git, cannot run on Vercel serverless)
+exiftool.zip
+temp_exiftool/
+
+# Model training script output / notebook checkpoints
+*.pkl.bak
+

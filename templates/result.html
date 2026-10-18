@@ -8,14 +8,20 @@
   </header>
 
   <section class="result-section" aria-labelledby="sec-uploaded">
-    <h2 id="sec-uploaded" class="section-heading">Uploaded image</h2>
-    <figure class="section-figure">
-      <img
-        src="{{ url_for('uploaded_image', filename=filename) }}"
-        alt="Uploaded image"
-        class="preview-image"
-      >
-    </figure>
+    <h2 id="sec-uploaded" class="section-heading">Uploaded file</h2>
+    {% if is_image %}
+      <figure class="section-figure">
+        <img
+          src="{{ url_for('uploaded_image', filename=filename) }}"
+          alt="Uploaded image"
+          class="preview-image"
+        >
+      </figure>
+    {% else %}
+      <p class="section-intro section-intro--tight">
+        This file is not a supported image preview format (JPG/JPEG/PNG), so visual preview is unavailable.
+      </p>
+    {% endif %}
   </section>
 
   <section class="result-section" aria-labelledby="sec-metadata">
@@ -69,7 +75,11 @@
   <section class="result-section" aria-labelledby="sec-analysis">
     <h2 id="sec-analysis" class="section-heading">Analysis</h2>
     <p class="section-intro">
-      Basic checks from Pillow and a scan for bytes after the image end.
+      {% if is_image %}
+        Basic checks from Pillow and a scan for bytes after the image end.
+      {% else %}
+        Basic file checks plus a scan for trailing bytes where applicable.
+      {% endif %}
     </p>
 
     <div class="analysis-block">
@@ -132,138 +142,140 @@
     </div>
   </section>
 
-  <section class="result-section" aria-labelledby="sec-ela">
-    <h2 id="sec-ela" class="section-heading">ELA result</h2>
-    <p class="section-intro">
-      Error Level Analysis: recompress at a fixed JPEG quality and show the difference map.
-      Edited or differently compressed regions may stand out.
-    </p>
-    {% if ela_url %}
-      <figure class="section-figure section-figure--ela">
-        <img
-          src="{{ ela_url }}"
-          alt="ELA difference map"
-          class="preview-image"
+  {% if is_image %}
+    <section class="result-section" aria-labelledby="sec-ela">
+      <h2 id="sec-ela" class="section-heading">ELA result</h2>
+      <p class="section-intro">
+        Error Level Analysis: recompress at a fixed JPEG quality and show the difference map.
+        Edited or differently compressed regions may stand out.
+      </p>
+      {% if ela_url %}
+        <figure class="section-figure section-figure--ela">
+          <img
+            src="{{ ela_url }}"
+            alt="ELA difference map"
+            class="preview-image"
+          >
+          <figcaption class="figure-caption">ELA map (amplified difference)</figcaption>
+        </figure>
+      {% else %}
+        <p class="panel-error" role="alert">Could not generate ELA for this file.</p>
+      {% endif %}
+    </section>
+
+    <section class="result-section" aria-labelledby="sec-advanced-tamper">
+      <h2 id="sec-advanced-tamper" class="section-heading">Advanced Tampering Analysis</h2>
+      <p class="section-intro">
+        Extra heuristics beyond basic ELA: RGB histogram shape, regional noise consistency, and Canny edges.
+        Scores are 0 (lower concern) to 100 (higher concern); combined score is the average of the three.
+      </p>
+
+      <div class="tamper-combined">
+        <p class="tamper-combined-label">Advanced tampering score (average)</p>
+        <div class="tamper-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ advanced_tamper.combined_percent }}">
+          <div class="tamper-progress-fill" style="width: {{ advanced_tamper.combined_percent }}%"></div>
+        </div>
+        <p class="tamper-combined-value">{{ advanced_tamper.combined_score | round(1) }} / 100</p>
+      </div>
+
+      <div class="tamper-methods">
+        <div class="tamper-method">
+          <h3 class="subsection-heading">1. Histogram analysis</h3>
+          {% if advanced_tamper.histogram.error %}
+            <p class="panel-error">{{ advanced_tamper.histogram.error }}</p>
+          {% else %}
+            <span class="tamper-badge tamper-badge--{{ advanced_tamper.histogram.badge }}">{{ advanced_tamper.histogram.verdict }}</span>
+            <p class="tamper-detail">{{ advanced_tamper.histogram.detail }}</p>
+            <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.histogram.score | round(1) }}</strong> / 100</p>
+            {% if advanced_tamper.histogram.static_rel %}
+              <figure class="section-figure">
+                <img src="{{ url_for('static', filename=advanced_tamper.histogram.static_rel) }}" alt="RGB histogram" class="preview-image tamper-chart-img">
+                <figcaption class="figure-caption">RGB histogram chart</figcaption>
+              </figure>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <div class="tamper-method tamper-method--divider">
+          <h3 class="subsection-heading">2. Noise analysis</h3>
+          {% if advanced_tamper.noise.error %}
+            <p class="panel-error">{{ advanced_tamper.noise.error }}</p>
+          {% else %}
+            <span class="tamper-badge tamper-badge--{{ advanced_tamper.noise.badge }}">{{ advanced_tamper.noise.verdict }}</span>
+            <p class="tamper-detail">{{ advanced_tamper.noise.detail }}</p>
+            <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.noise.score | round(1) }}</strong> / 100</p>
+            {% if advanced_tamper.noise.static_rel %}
+              <figure class="section-figure">
+                <img src="{{ url_for('static', filename=advanced_tamper.noise.static_rel) }}" alt="Noise heatmap" class="preview-image">
+                <figcaption class="figure-caption">Laplacian magnitude heatmap (regional noise)</figcaption>
+              </figure>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <div class="tamper-method tamper-method--divider">
+          <h3 class="subsection-heading">3. Edge detection (Canny)</h3>
+          {% if advanced_tamper.edges.error %}
+            <p class="panel-error">{{ advanced_tamper.edges.error }}</p>
+          {% else %}
+            <span class="tamper-badge tamper-badge--{{ advanced_tamper.edges.badge }}">{{ advanced_tamper.edges.verdict }}</span>
+            <p class="tamper-detail">{{ advanced_tamper.edges.detail }}</p>
+            <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.edges.score | round(1) }}</strong> / 100</p>
+            {% if advanced_tamper.edges.static_rel %}
+              <figure class="section-figure">
+                <img src="{{ url_for('static', filename=advanced_tamper.edges.static_rel) }}" alt="Canny edges" class="preview-image">
+                <figcaption class="figure-caption">Canny edge map</figcaption>
+              </figure>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    {# AI deepfake block loads after page paint (can take several seconds); see fetch at bottom #}
+    <section
+      class="result-section"
+      id="ai-deepfake-section"
+      aria-labelledby="sec-deepfake"
+      data-deepfake-url="{{ url_for('api_ai_deepfake', filename=filename) }}"
+    >
+      <h2 id="sec-deepfake" class="section-heading">AI Deepfake Analysis</h2>
+      <p class="section-intro">
+        Pre-trained EfficientNet-B0 (torchvision) with optional custom 2-class head, plus OpenCV Haar
+        face detection and texture heuristics when no trained weights are present.
+      </p>
+
+      <div id="deepfake-loading" class="deepfake-loading" aria-live="polite">
+        <div class="deepfake-spinner" aria-hidden="true"></div>
+        <p class="deepfake-loading-text">Running AI analysis… this may take a few seconds.</p>
+      </div>
+
+      <div id="deepfake-result" class="deepfake-result" hidden>
+        <p class="deepfake-confidence-line">
+          <strong id="deepfake-pct">—</strong><span class="deepfake-confidence-suffix">% likely AI-generated</span>
+        </p>
+        <p class="deepfake-bar-label">Confidence (0% = likely real photograph, 100% = likely synthetic)</p>
+        <div
+          class="deepfake-meter"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          id="deepfake-meter"
         >
-        <figcaption class="figure-caption">ELA map (amplified difference)</figcaption>
-      </figure>
-    {% else %}
-      <p class="panel-error" role="alert">Could not generate ELA for this file.</p>
-    {% endif %}
-  </section>
-
-  <section class="result-section" aria-labelledby="sec-advanced-tamper">
-    <h2 id="sec-advanced-tamper" class="section-heading">Advanced Tampering Analysis</h2>
-    <p class="section-intro">
-      Extra heuristics beyond basic ELA: RGB histogram shape, regional noise consistency, and Canny edges.
-      Scores are 0 (lower concern) to 100 (higher concern); combined score is the average of the three.
-    </p>
-
-    <div class="tamper-combined">
-      <p class="tamper-combined-label">Advanced tampering score (average)</p>
-      <div class="tamper-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ advanced_tamper.combined_percent }}">
-        <div class="tamper-progress-fill" style="width: {{ advanced_tamper.combined_percent }}%"></div>
-      </div>
-      <p class="tamper-combined-value">{{ advanced_tamper.combined_score | round(1) }} / 100</p>
-    </div>
-
-    <div class="tamper-methods">
-      <div class="tamper-method">
-        <h3 class="subsection-heading">1. Histogram analysis</h3>
-        {% if advanced_tamper.histogram.error %}
-          <p class="panel-error">{{ advanced_tamper.histogram.error }}</p>
-        {% else %}
-          <span class="tamper-badge tamper-badge--{{ advanced_tamper.histogram.badge }}">{{ advanced_tamper.histogram.verdict }}</span>
-          <p class="tamper-detail">{{ advanced_tamper.histogram.detail }}</p>
-          <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.histogram.score | round(1) }}</strong> / 100</p>
-          {% if advanced_tamper.histogram.static_rel %}
-            <figure class="section-figure">
-              <img src="{{ url_for('static', filename=advanced_tamper.histogram.static_rel) }}" alt="RGB histogram" class="preview-image tamper-chart-img">
-              <figcaption class="figure-caption">RGB histogram chart</figcaption>
-            </figure>
-          {% endif %}
-        {% endif %}
+          <div class="deepfake-meter-fill" id="deepfake-meter-fill" style="width: 0%"></div>
+        </div>
+        <p id="deepfake-verdict" class="deepfake-verdict"></p>
+        <p id="deepfake-explain" class="deepfake-explain"></p>
+        <ul id="deepfake-details" class="deepfake-details" hidden></ul>
+        <p class="deepfake-disclaimer">
+          Note: AI detection is not 100% accurate — use as one signal among others, not as sole proof.
+        </p>
       </div>
 
-      <div class="tamper-method tamper-method--divider">
-        <h3 class="subsection-heading">2. Noise analysis</h3>
-        {% if advanced_tamper.noise.error %}
-          <p class="panel-error">{{ advanced_tamper.noise.error }}</p>
-        {% else %}
-          <span class="tamper-badge tamper-badge--{{ advanced_tamper.noise.badge }}">{{ advanced_tamper.noise.verdict }}</span>
-          <p class="tamper-detail">{{ advanced_tamper.noise.detail }}</p>
-          <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.noise.score | round(1) }}</strong> / 100</p>
-          {% if advanced_tamper.noise.static_rel %}
-            <figure class="section-figure">
-              <img src="{{ url_for('static', filename=advanced_tamper.noise.static_rel) }}" alt="Noise heatmap" class="preview-image">
-              <figcaption class="figure-caption">Laplacian magnitude heatmap (regional noise)</figcaption>
-            </figure>
-          {% endif %}
-        {% endif %}
-      </div>
-
-      <div class="tamper-method tamper-method--divider">
-        <h3 class="subsection-heading">3. Edge detection (Canny)</h3>
-        {% if advanced_tamper.edges.error %}
-          <p class="panel-error">{{ advanced_tamper.edges.error }}</p>
-        {% else %}
-          <span class="tamper-badge tamper-badge--{{ advanced_tamper.edges.badge }}">{{ advanced_tamper.edges.verdict }}</span>
-          <p class="tamper-detail">{{ advanced_tamper.edges.detail }}</p>
-          <p class="tamper-score-line">Risk score: <strong>{{ advanced_tamper.edges.score | round(1) }}</strong> / 100</p>
-          {% if advanced_tamper.edges.static_rel %}
-            <figure class="section-figure">
-              <img src="{{ url_for('static', filename=advanced_tamper.edges.static_rel) }}" alt="Canny edges" class="preview-image">
-              <figcaption class="figure-caption">Canny edge map</figcaption>
-            </figure>
-          {% endif %}
-        {% endif %}
-      </div>
-    </div>
-  </section>
-
-  {# AI deepfake block loads after page paint (can take several seconds); see fetch at bottom #}
-  <section
-    class="result-section"
-    id="ai-deepfake-section"
-    aria-labelledby="sec-deepfake"
-    data-deepfake-url="{{ url_for('api_ai_deepfake', filename=filename) }}"
-  >
-    <h2 id="sec-deepfake" class="section-heading">AI Deepfake Analysis</h2>
-    <p class="section-intro">
-      Pre-trained EfficientNet-B0 (torchvision) with optional custom 2-class head, plus OpenCV Haar
-      face detection and texture heuristics when no trained weights are present.
-    </p>
-
-    <div id="deepfake-loading" class="deepfake-loading" aria-live="polite">
-      <div class="deepfake-spinner" aria-hidden="true"></div>
-      <p class="deepfake-loading-text">Running AI analysis… this may take a few seconds.</p>
-    </div>
-
-    <div id="deepfake-result" class="deepfake-result" hidden>
-      <p class="deepfake-confidence-line">
-        <strong id="deepfake-pct">—</strong><span class="deepfake-confidence-suffix">% likely AI-generated</span>
-      </p>
-      <p class="deepfake-bar-label">Confidence (0% = likely real photograph, 100% = likely synthetic)</p>
-      <div
-        class="deepfake-meter"
-        role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow="0"
-        id="deepfake-meter"
-      >
-        <div class="deepfake-meter-fill" id="deepfake-meter-fill" style="width: 0%"></div>
-      </div>
-      <p id="deepfake-verdict" class="deepfake-verdict"></p>
-      <p id="deepfake-explain" class="deepfake-explain"></p>
-      <ul id="deepfake-details" class="deepfake-details" hidden></ul>
-      <p class="deepfake-disclaimer">
-        Note: AI detection is not 100% accurate — use as one signal among others, not as sole proof.
-      </p>
-    </div>
-
-    <div id="deepfake-error" class="panel-error" role="alert" hidden></div>
-  </section>
+      <div id="deepfake-error" class="panel-error" role="alert" hidden></div>
+    </section>
+  {% endif %}
 
   <section class="result-section result-section--summary" aria-labelledby="sec-summary">
     <h2 id="sec-summary" class="section-heading">Forensic Report Summary</h2>
@@ -316,11 +328,48 @@
     {% endif %}
   </section>
 
-  <p class="page-footer-link"><a href="{{ url_for('upload') }}">Upload another image</a></p>
+  <div class="result-actions" style="margin: 1.5rem 0; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+    {% if filename %}
+      <a href="{{ url_for('download_report', report_id=filename, action='view') }}" target="_blank" class="btn btn-secondary" id="view-report-btn" style="display: inline-flex; align-items: center; justify-content: center; background: #e2e8f0; color: #0f172a; border: 1px solid #cbd5e1;">
+        <svg xmlns="http://www.w3.org/2000/svg" style="width: 18px; height: 18px; vertical-align: middle; margin-right: 6px; display: inline-block;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+        View Report
+      </a>
+      
+      <a href="{{ url_for('download_report', report_id=filename, action='download') }}" class="btn btn-primary" id="download-report-btn" style="display: inline-flex; align-items: center; justify-content: center;">
+        <svg xmlns="http://www.w3.org/2000/svg" style="width: 18px; height: 18px; vertical-align: middle; margin-right: 6px; display: inline-block;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        Download Report
+      </a>
+    {% else %}
+      <button class="btn btn-secondary" disabled style="opacity: 0.6; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center;">
+        <svg xmlns="http://www.w3.org/2000/svg" style="width: 18px; height: 18px; vertical-align: middle; margin-right: 6px; display: inline-block;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+        View Report
+      </button>
+      <button class="btn btn-primary" disabled style="opacity: 0.6; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center;">
+        <svg xmlns="http://www.w3.org/2000/svg" style="width: 18px; height: 18px; vertical-align: middle; margin-right: 6px; display: inline-block;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        Download Report
+      </button>
+    {% endif %}
+  </div>
+
+  <p class="page-footer-link"><a href="{{ url_for('upload') }}">Upload another file</a></p>
 </article>
+
+{% set page_type = 'file' %}
+{% include "partials/ai_assistant.html" %}
 {% endblock %}
 {% block scripts %}
-<script>
+{% if is_image %}
+  <script>
 (function () {
   var sec = document.getElementById("ai-deepfake-section");
   if (!sec) return;
@@ -385,6 +434,48 @@
     .catch(function () {
       showError("Could not load AI analysis. Check your connection and try refreshing the page.");
     });
+})();
+  </script>
+{% endif %}
+<script>
+(function () {
+  function showSuccessToast(message) {
+    var card = document.querySelector(".card");
+    if (!card) return;
+    
+    var flashList = card.querySelector(".flash-list");
+    if (!flashList) {
+      flashList = document.createElement("ul");
+      flashList.className = "flash-list";
+      card.insertBefore(flashList, card.firstChild);
+    }
+    
+    // Clean previous messages to avoid clutter
+    flashList.innerHTML = "";
+    
+    var li = document.createElement("li");
+    li.className = "flash flash-success";
+    li.textContent = message;
+    flashList.appendChild(li);
+  }
+
+  var viewBtn = document.getElementById("view-report-btn");
+  if (viewBtn) {
+    viewBtn.addEventListener("click", function() {
+      setTimeout(function() {
+        showSuccessToast("Forensic PDF report generated and opened successfully in a new tab!");
+      }, 600);
+    });
+  }
+
+  var downloadBtn = document.getElementById("download-report-btn");
+  if (downloadBtn) {
+    downloadBtn.addEventListener("click", function() {
+      setTimeout(function() {
+        showSuccessToast("Forensic PDF report generated and downloaded successfully!");
+      }, 600);
+    });
+  }
 })();
 </script>
 {% endblock %}

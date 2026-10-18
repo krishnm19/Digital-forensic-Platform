@@ -1,0 +1,42 @@
+# .vercelignore — files excluded from the Vercel deployment bundle
+# This mirrors .gitignore but also excludes items tracked by Git that
+# should not be deployed (large binaries, dev tools, local runtime artifacts).
+
+# Python virtual environment
+.venv/
+env/
+venv/
+
+# Local development only
+app.log
+*.log
+
+# Runtime database (SQLite — not persistent on serverless anyway)
+forensic_scans.db
+*.db
+
+# Generated forensic analysis images (created at request time, not static assets)
+static/ela/*.png
+static/tamper/*.png
+static/compare/*.png
+
+# Forensic reports (generated per-request, not pre-built)
+reports/
+
+# Test uploads / user evidence (never deploy)
+uploads/
+
+# ExifTool binary (Perl binary — cannot run in Vercel Lambda environment)
+exiftool.zip
+temp_exiftool/
+
+# Training script (used locally to regenerate the model, not needed at runtime)
+train_url_model.py
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Dev / IDE configs
+.git/
